@@ -6,6 +6,7 @@
 //
 
 import Combine
+import Contacts
 import EventKit
 import SwiftData
 import SwiftDate
@@ -93,7 +94,6 @@ private struct CalendarMonthEventLoaderView<Content: View>: View {
     private let laneCount: Int
     private let settings: Settings
     private let content: (CalendarMonthLayout) -> Content
-    private let range: DateInterval?
 
     init(
         days: [CalendarDay?],
@@ -127,18 +127,20 @@ private struct CalendarMonthEventLoaderView<Content: View>: View {
             )
         )
 
-        let datestamps = validDays.map(\.datestamp)
+        let validDatestamps = validDays.map(\.datestamp)
 
         _plannerEvents = Query(
             filter: PlannerEvent.calendarMonthEvents(
                 start: range?.start ?? .distantPast,
                 end: range?.end ?? .distantPast,
-                minDatestamp: datestamps.min() ?? "",
-                maxDatestamp: datestamps.max() ?? ""
+                minDatestamp: validDatestamps.min() ?? "",
+                maxDatestamp: validDatestamps.max() ?? ""
             ),
             sort: \.sortDate
         )
     }
+    
+    private let range: DateInterval?
 
     @EnvironmentObject private var calendarService: CalendarService
 
@@ -167,6 +169,7 @@ private struct CalendarMonthEventLoaderView<Content: View>: View {
                 ekEventItems: ekEventItems,
                 birthdayThumbnails: ekEventLoader.birthdayThumbnails,
                 plannerEvents: plannerEvents,
+                isComplete: ekEventLoader.hasLoaded,
                 content: content
             )
         }
@@ -184,19 +187,16 @@ private struct CalendarMonthLayoutView<Content: View>: View {
     let ekEventItems: [PlannerItem]
     let birthdayThumbnails: [String: Data]
     let plannerEvents: [PlannerEvent]
+    let isComplete: Bool
     let content: (CalendarMonthLayout) -> Content
 
     @EnvironmentObject private var plannerService: PlannerService
-
-    var body: some View {
-        content(layout)
-    }
-
+    
     private var layout: CalendarMonthLayout {
         let state = calendarSignposter.beginInterval("CalendarMonthLayout")
         defer { calendarSignposter.endInterval("CalendarMonthLayout", state) }
 
-        return CalendarMonthLayoutBuilder.build(
+        var layout = CalendarMonthLayoutBuilder.build(
             days: days,
             ekEventItems: ekEventItems,
             birthdayThumbnails: birthdayThumbnails,
@@ -204,28 +204,44 @@ private struct CalendarMonthLayoutView<Content: View>: View {
             laneCount: laneCount,
             activeQuery: plannerService.activeQuery
         )
+        layout.isComplete = isComplete
+        return layout
+    }
+    
+    // MARK: Body
+
+    var body: some View {
+        content(layout)
     }
 }
 
 // MARK: - EventKit Loader
 
-private let calendarSignposter = OSSignposter(
+nonisolated private let calendarSignposter = OSSignposter(
     subsystem: Bundle.main.bundleIdentifier ?? "Planner",
     category: "Calendar"
 )
 
 /// Fetches every calendar event overlapping a month grid's range in a single EventKit query.
+///
+/// The fetch runs off the main thread, so a month never blocks scrolling while it loads. Its
+/// events appear when the fetch finishes.
 @MainActor
 final class CalendarMonthEkEventLoader: ObservableObject {
     private let calendarService: CalendarService
     private let settings: Settings
     private var range: DateInterval?
+    private var loadTask: Task<Void, Never>?
     private var cancellables: Set<AnyCancellable> = []
 
     @Published private(set) var ekEvents: [EKEvent] = []
 
     /// Contact thumbnails for birthday events, keyed by contact identifier.
     @Published private(set) var birthdayThumbnails: [String: Data] = [:]
+
+    /// Whether the first fetch has finished. Until then, `ekEvents` is empty only because it
+    /// hasn't loaded yet.
+    @Published private(set) var hasLoaded = false
 
     init(
         calendarService: CalendarService,
@@ -239,11 +255,15 @@ final class CalendarMonthEkEventLoader: ObservableObject {
         reload()
 
         calendarService.ekEventChangesPublisher
-            .debounce(for: .milliseconds(250), scheduler: RunLoop.main)
+            .debounce(for: .milliseconds(350), scheduler: RunLoop.main)
             .sink { [weak self] in
                 self?.reload()
             }
             .store(in: &cancellables)
+    }
+
+    deinit {
+        loadTask?.cancel()
     }
 
     func update(range: DateInterval?) {
@@ -251,24 +271,76 @@ final class CalendarMonthEkEventLoader: ObservableObject {
         reload()
     }
 
+    /// Keeps the current events on screen until the new ones arrive.
     func reload() {
-        guard let range else {
+        loadTask?.cancel()
+
+        let calendars = calendarService.visibleCalendars(settings: settings)
+
+        // Note: Passing an empty array to the predicate would search all calendars.
+        guard let range, !calendars.isEmpty else {
             ekEvents = []
             birthdayThumbnails = [:]
+            hasLoaded = true
             return
         }
 
+        let request = FetchRequest(
+            eventStore: calendarService.ekEventStore,
+            contactStore: calendarService.cnContactStore,
+            calendars: calendars,
+            includeThumbnails: calendarService.hasContactsAccess == true,
+            range: range
+        )
+
+        loadTask = Task { [weak self] in
+            let result = await Task.detached(priority: .userInitiated) {
+                Self.fetch(request)
+            }.value
+
+            guard !Task.isCancelled, let self else { return }
+
+            self.birthdayThumbnails = result.birthdayThumbnails
+            self.ekEvents = result.ekEvents
+            self.hasLoaded = true
+        }
+    }
+
+    // MARK: Background Work
+
+    private struct FetchRequest: @unchecked Sendable {
+        let eventStore: EKEventStore
+        let contactStore: CNContactStore
+        let calendars: [EKCalendar]
+        let includeThumbnails: Bool
+        let range: DateInterval
+    }
+
+    private struct FetchResult: @unchecked Sendable {
+        let ekEvents: [EKEvent]
+        let birthdayThumbnails: [String: Data]
+    }
+
+    nonisolated private static func fetch(_ request: FetchRequest) -> FetchResult {
         let state = calendarSignposter.beginInterval("CalendarMonthEkFetch")
         defer { calendarSignposter.endInterval("CalendarMonthEkFetch", state) }
 
-        let fetchedEvents = calendarService.fetchEkEvents(
-            in: range,
-            settings: settings
+        let ekEvents = request.eventStore.events(
+            matching: request.eventStore.predicateForEvents(
+                withStart: request.range.start,
+                end: request.range.end,
+                calendars: request.calendars
+            )
         )
 
-        birthdayThumbnails = calendarService.birthdayThumbnails(
-            for: fetchedEvents
+        return FetchResult(
+            ekEvents: ekEvents,
+            birthdayThumbnails: request.includeThumbnails
+                ? CalendarService.fetchBirthdayThumbnails(
+                    for: ekEvents,
+                    contactStore: request.contactStore
+                )
+                : [:]
         )
-        ekEvents = fetchedEvents
     }
 }

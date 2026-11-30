@@ -63,7 +63,18 @@ extension String {
 
     /// True when the datestamp lands on a Saturday or Sunday.
     var isWeekend: Bool {
-        ["Saturday", "Sunday"].contains(weekday)
+        // Note: Reads the weekday from date components rather than formatting its name,
+        // since this runs for every calendar cell.
+        let calendar = Calendar.gregorian
+
+        guard let dateComponents,
+            let date = calendar.date(from: dateComponents)
+        else {
+            return ["Saturday", "Sunday"].contains(weekday)
+        }
+
+        // Note: 1 is Sunday and 7 is Saturday.
+        return [1, 7].contains(calendar.component(.weekday, from: date))
     }
 
     /// Example: "June 6"

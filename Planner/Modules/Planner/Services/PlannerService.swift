@@ -70,7 +70,13 @@ class PlannerService: ObservableObject {
 
     @Published private(set) var plannerListContext: PlannerListContext
 
-    @Published var calendarMonthOffset = 0
+    /// Incremented to scroll the calendar back to the current month.
+    /// Note: The calendar tracks its scroll position locally, so scrolling never publishes here.
+    @Published private(set) var calendarScrollToCurrentWeekCount = 0
+
+    func scrollCalendarToCurrentWeek() {
+        calendarScrollToCurrentWeekCount += 1
+    }
 
     var activeQuery: PlannerSearchQuery? {
         plannerListContext.query

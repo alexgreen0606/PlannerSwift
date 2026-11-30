@@ -87,22 +87,17 @@ struct PlannerTabRootView: View {
         }
     }
 
-    /// Cross-fades between the list and the calendar.
+    @ViewBuilder
     private var content: some View {
-        ZStack {
-            switch mode {
-            case .list:
-                PlannerListView(
-                    settings: settings,
-                    namespace: namespace
-                )
-                .transition(.opacity)
-            case .calendar:
-                PlannerCalendarView(settings: settings, namespace: namespace)
-                    .transition(.opacity)
-            }
+        switch mode {
+        case .list:
+            PlannerListView(
+                settings: settings,
+                namespace: namespace
+            )
+        case .calendar:
+            PlannerCalendarView(settings: settings, namespace: namespace)
         }
-        .animation(.easeInOut(duration: 0.25), value: mode)
     }
 
     // MARK: - Functions

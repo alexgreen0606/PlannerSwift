@@ -90,6 +90,8 @@ struct CalendarSegment: Identifiable {
     let lane: Int
     /// True when the item began on an earlier day (i.e. it wrapped onto this week).
     let isContinuation: Bool
+    /// True when the item carries on past this run's last day (i.e. it wraps onto the next week).
+    let continuesAfter: Bool
 
     struct ID: Hashable {
         let item: CalendarItemID
@@ -115,6 +117,10 @@ struct CalendarWeekLayout {
 
 struct CalendarMonthLayout {
     let weeks: [CalendarWeekLayout]
+    /// Unique per build, so a new layout can be detected without comparing its contents.
+    let id = UUID()
+    /// False while the month's first EventKit fetch is still running, so its events are missing.
+    var isComplete = true
 
     func week(_ index: Int) -> CalendarWeekLayout {
         weeks.indices.contains(index) ? weeks[index] : .empty
@@ -386,12 +392,20 @@ enum CalendarMonthLayoutBuilder {
 
         let weekCount = days.count / 7
 
-        let weeks = (0..<weekCount).map { week in
-            layoutWeek(
+        // Note: Weeks are laid out in order so items that wrap onto the next week can keep
+        // the lane they had at the end of the previous week.
+        var weeks: [CalendarWeekLayout] = []
+        var carriedLanes: [CalendarItemID: Int] = [:]
+
+        for week in 0..<weekCount {
+            let result = layoutWeek(
                 week: week,
                 occurrences: occurrences,
-                laneCount: laneCount
+                laneCount: laneCount,
+                carriedLanes: carriedLanes
             )
+            weeks.append(result.layout)
+            carriedLanes = result.endingLanes
         }
 
         return CalendarMonthLayout(weeks: weeks)
@@ -402,8 +416,9 @@ enum CalendarMonthLayoutBuilder {
     private static func layoutWeek(
         week: Int,
         occurrences: [(item: CalendarItem, indices: [Int])],
-        laneCount: Int
-    ) -> CalendarWeekLayout {
+        laneCount: Int,
+        carriedLanes: [CalendarItemID: Int]
+    ) -> (layout: CalendarWeekLayout, endingLanes: [CalendarItemID: Int]) {
         let weekStart = week * 7
         let weekRange = weekStart..<(weekStart + 7)
 
@@ -411,7 +426,7 @@ enum CalendarMonthLayoutBuilder {
         var pending:
             [(
                 rank: Int, item: CalendarItem, start: Int, span: Int,
-                isContinuation: Bool
+                isContinuation: Bool, continuesAfter: Bool
             )] = []
 
         for (rank, occurrence) in occurrences.enumerated() {
@@ -429,6 +444,10 @@ enum CalendarMonthLayoutBuilder {
                 weekStart + start > firstIndex
             }
 
+            func continuesAfter(_ end: Int) -> Bool {
+                occurrence.indices.contains(weekStart + end + 1)
+            }
+
             for column in columns.dropFirst() {
                 if column == previous + 1 {
                     previous = column
@@ -438,7 +457,8 @@ enum CalendarMonthLayoutBuilder {
                 pending.append(
                     (
                         rank, occurrence.item, runStart,
-                        previous - runStart + 1, isContinuation(runStart)
+                        previous - runStart + 1, isContinuation(runStart),
+                        continuesAfter(previous)
                     )
                 )
                 runStart = column
@@ -448,14 +468,36 @@ enum CalendarMonthLayoutBuilder {
             pending.append(
                 (
                     rank, occurrence.item, runStart,
-                    previous - runStart + 1, isContinuation(runStart)
+                    previous - runStart + 1, isContinuation(runStart),
+                    continuesAfter(previous)
                 )
             )
         }
 
-        // Higher priority first. Within a priority, longer spans first so they claim
+        /// The lane carried over from the previous week, for runs that continue from its last day.
+        func carriedLane(
+            _ entry: (
+                rank: Int, item: CalendarItem, start: Int, span: Int,
+                isContinuation: Bool, continuesAfter: Bool
+            )
+        ) -> Int? {
+            guard entry.isContinuation, entry.start == 0 else { return nil }
+            return carriedLanes[entry.item.id]
+        }
+
+        // Continuations from the previous week's last day claim their carried lanes first so
+        // they keep the same vertical position across weeks. They all start on the first column
+        // and held distinct lanes on the previous week's last column, so they never collide.
+        // Then higher priority first. Within a priority, longer spans first so they claim
         // consistent lanes across the week.
         pending.sort { lhs, rhs in
+            switch (carriedLane(lhs), carriedLane(rhs)) {
+            case (let l?, let r?): return l < r
+            case (.some, nil): return true
+            case (nil, .some): return false
+            case (nil, nil): break
+            }
+
             if lhs.item.priority != rhs.item.priority {
                 return lhs.item.priority < rhs.item.priority
             }
@@ -475,19 +517,29 @@ enum CalendarMonthLayoutBuilder {
         var totalCounts = Array(repeating: 0, count: 7)
         var visibleCounts = Array(repeating: 0, count: 7)
         var segments: [CalendarSegment] = []
+        var endingLanes: [CalendarItemID: Int] = [:]
 
         for entry in pending {
             let columns = entry.start..<(entry.start + entry.span)
 
             var lane = 0
-            while lane < occupied.count,
-                columns.contains(where: { occupied[lane][$0] })
-            {
-                lane += 1
+
+            if let carried = carriedLane(entry) {
+                lane = carried
+            } else {
+                while lane < occupied.count,
+                    columns.contains(where: { occupied[lane][$0] })
+                {
+                    lane += 1
+                }
             }
 
-            if lane == occupied.count {
+            while lane >= occupied.count {
                 occupied.append(Array(repeating: false, count: 7))
+            }
+
+            if columns.upperBound == 7 {
+                endingLanes[entry.item.id] = lane
             }
 
             for column in columns {
@@ -507,14 +559,18 @@ enum CalendarMonthLayoutBuilder {
                     startColumn: entry.start,
                     span: entry.span,
                     lane: lane,
-                    isContinuation: entry.isContinuation
+                    isContinuation: entry.isContinuation,
+                    continuesAfter: entry.continuesAfter
                 )
             )
         }
 
-        return CalendarWeekLayout(
-            segments: segments,
-            remainingCounts: zip(totalCounts, visibleCounts).map { $0 - $1 }
+        return (
+            CalendarWeekLayout(
+                segments: segments,
+                remainingCounts: zip(totalCounts, visibleCounts).map { $0 - $1 }
+            ),
+            endingLanes
         )
     }
 
@@ -533,7 +589,7 @@ enum CalendarMonthLayoutBuilder {
             return []
         }
 
-        var calendar = Calendar(identifier: .gregorian)
+        var calendar = Calendar.gregorian
         calendar.timeZone = timeZone
 
         var current = calendar.startOfDay(for: startDate)

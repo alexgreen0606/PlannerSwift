@@ -84,16 +84,27 @@ extension CalendarService {
     /// Contact thumbnails for the birthday events, keyed by contact identifier.
     /// Note: Only lightweight keys are fetched. The full contact is loaded when its sheet opens.
     func birthdayThumbnails(for ekEvents: [EKEvent]) -> [String: Data] {
+        guard hasContactsAccess == true else { return [:] }
+
+        return Self.fetchBirthdayThumbnails(
+            for: ekEvents,
+            contactStore: cnContactStore
+        )
+    }
+
+    /// Fetches the thumbnails without checking access. Safe to call off the main thread.
+    nonisolated static func fetchBirthdayThumbnails(
+        for ekEvents: [EKEvent],
+        contactStore: CNContactStore
+    ) -> [String: Data] {
         let contactIds = Array(
             Set(ekEvents.compactMap(\.birthdayContactIdentifier))
         )
 
-        guard hasContactsAccess == true, !contactIds.isEmpty else {
-            return [:]
-        }
+        guard !contactIds.isEmpty else { return [:] }
 
         do {
-            let contacts = try cnContactStore.unifiedContacts(
+            let contacts = try contactStore.unifiedContacts(
                 matching: CNContact.predicateForContacts(
                     withIdentifiers: contactIds
                 ),

@@ -9,10 +9,8 @@ import Foundation
 import SwiftDate
 
 extension PlannerEvent: PlannerEventLocationHelpers {
-    static let gregorianCalendar = Calendar(identifier: .gregorian)
-
     static let utcCalendar: Calendar = {
-        var calendar = Calendar(identifier: .gregorian)
+        var calendar = Calendar.gregorian
         calendar.timeZone = .gmt
         return calendar
     }()
@@ -91,7 +89,7 @@ extension PlannerEvent: PlannerEventLocationHelpers {
 
         // Time match.
 
-        var plannerCalendar = Self.gregorianCalendar
+        var plannerCalendar = Calendar.gregorian
         plannerCalendar.timeZone = timeZone
 
         let eventComponents: DateComponents? = {

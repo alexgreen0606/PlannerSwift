@@ -78,7 +78,7 @@ struct RootTabView: View {
                 selection: $selectedTab.onUpdate { oldTab, newTab in
                     // Re-tapping the Planner tab returns the calendar to this month.
                     if newTab == .planner && oldTab == .planner {
-                        plannerService.calendarMonthOffset = 0
+                        plannerService.scrollCalendarToCurrentWeek()
                     }
                 }
             ) {

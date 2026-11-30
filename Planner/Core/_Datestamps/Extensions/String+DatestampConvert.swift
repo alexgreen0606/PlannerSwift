@@ -27,6 +27,14 @@ extension String {
     }
 
     func startOfDay(in region: Region) -> DateInRegion {
-        toDate("yyyy-MM-dd", region: region)!.dateAtStartOf(.day)
+        // Note: Builds the date from its components, which is far cheaper than parsing with a
+        // date formatter. This runs for every day of every calendar month on each render.
+        if let dateComponents,
+            let date = region.calendar.date(from: dateComponents)
+        {
+            return DateInRegion(date, region: region)
+        }
+
+        return toDate("yyyy-MM-dd", region: region)!.dateAtStartOf(.day)
     }
 }

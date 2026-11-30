@@ -9,7 +9,7 @@ import SwiftData
 import SwiftDate
 import SwiftUI
 
-/// The calendar view of the Planner tab: a horizontally paged month grid.
+/// The calendar view of the Planner tab: a vertically scrolling list of weeks, grouped by month.
 struct PlannerCalendarView: View {
     let settings: Settings
     let namespace: Namespace.ID
@@ -24,52 +24,85 @@ struct PlannerCalendarView: View {
     )
 
     @EnvironmentObject private var plannerService: PlannerService
+    @EnvironmentObject private var todayService: TodayService
+
+    /// The month under the header bar.
+    @State private var visibleMonthOffset = 0
+
+    @State private var monthStore = CalendarMonthStore()
 
     // MARK: - Body
 
     var body: some View {
-        VStack(spacing: 0) {
-            TabView(selection: $plannerService.calendarMonthOffset) {
-                ForEach(monthOffsets, id: \.self) { offset in
-                    CalendarMonthTabView(
-                        monthstamp: monthstamp(for: offset),
-                        datestamps: calendarDatestamps(for: offset),
-                        weekdayColumns: weekdayColumns,
-                        // Note: Only the visible month and its neighbours load content.
-                        isActive: abs(
-                            offset - plannerService.calendarMonthOffset
-                        ) <= 1,
-                        settings: settings,
-                        namespace: namespace
-                    )
-                    .tag(offset)
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(monthOffsets, id: \.self) { offset in
+                        let datestamps = calendarDatestamps(for: offset)
+
+                        CalendarMonthTitleView(datestamps: datestamps)
+
+                        // Note: Each week is its own lazy row, so any week can be scrolled to
+                        // directly. Month content is shared through `monthStore`.
+                        ForEach(0..<(datestamps.count / 7), id: \.self) { week in
+                            CalendarWeekView(
+                                monthOffset: offset,
+                                week: week,
+                                datestamps: Array(datestamps[(week * 7)..<(week * 7 + 7)]),
+                                store: monthStore,
+                                settings: settings,
+                                namespace: namespace
+                            )
+                            .id(CalendarWeekID(monthOffset: offset, week: week))
+                        }
+                    }
                 }
+                .scrollTargetLayout()
             }
-            .tabViewStyle(
-                .page(indexDisplayMode: .never)
-            )
+            .scrollIndicators(.hidden)
+            .scrollEdgeEffectStyle(.hard, for: .top)
+            // Note: A bar rather than pinned section headers, so the header sits within the
+            // scroll edge effect.
+            .safeAreaBar(edge: .top) {
+                CalendarMonthHeaderView(
+                    monthstamp: monthstamp(for: visibleMonthOffset),
+                    weekdayColumns: weekdayColumns
+                )
+            }
+            .onScrollTargetVisibilityChange(
+                idType: CalendarWeekID.self,
+                threshold: 0.01
+            ) { ids in
+                guard let topmost = ids.map(\.monthOffset).min() else { return }
+                visibleMonthOffset = topmost
+            }
+            .background {
+                CalendarMonthLoaderHostView(
+                    store: monthStore,
+                    settings: settings
+                )
+            }
+            .onChange(of: plannerService.calendarScrollToCurrentWeekCount, initial: true) {
+                _,
+                _ in
+                scrollToCurrentWeek(proxy: proxy)
+            }
         }
         .background(Color.appBackground.ignoresSafeArea())
-        .task(id: plannerService.calendarMonthOffset) {
-            // Wait for paging to settle before syncing.
-            do {
-                try await Task.sleep(for: .milliseconds(400))
-            } catch {
-                return
-            }
-
-            // Sync planners for the opened month.
-            plannerService.syncPlanners(
-                Set(
-                    calendarDatestamps(
-                        for: plannerService.calendarMonthOffset
-                    ).compactMap { $0 }
-                )
-            )
-        }
     }
 
     // MARK: - Functions
+
+    /// Scrolls so the week containing today sits just under the header bar.
+    private func scrollToCurrentWeek(proxy: ScrollViewProxy) {
+        proxy.scrollTo(currentWeekID, anchor: .top)
+    }
+
+    /// The week row in the current month that contains today, or the month's first week.
+    private var currentWeekID: CalendarWeekID {
+        let todayIndex = calendarDatestamps(for: 0).firstIndex(of: todayService.todaystamp)
+        return CalendarWeekID(monthOffset: 0, week: (todayIndex ?? 0) / 7)
+    }
 
     private func monthstamp(for offset: Int) -> String {
         CalendarDatestampCache.shared.monthstamp(for: offset)

@@ -51,6 +51,7 @@ struct AdornedValue: View {
             if !endAdorned {
                 if let iconConfig {
                     Image(systemName: iconConfig.name)
+                        .imageScale(iconConfig.scale)
                         .foregroundStyle(
                             iconConfig.primaryColor,
                             iconConfig.secondaryColor
@@ -59,6 +60,7 @@ struct AdornedValue: View {
 
                 ForEach(additionalIconConfigs, id: \.id) { iconConfig in
                     Image(systemName: iconConfig.name)
+                        .imageScale(iconConfig.scale)
                         .foregroundStyle(
                             iconConfig.primaryColor,
                             iconConfig.secondaryColor
@@ -80,6 +82,7 @@ struct AdornedValue: View {
             if endAdorned {
                 if let iconConfig {
                     Image(systemName: iconConfig.name)
+                        .imageScale(iconConfig.scale)
                         .foregroundStyle(
                             iconConfig.primaryColor,
                             iconConfig.secondaryColor
@@ -88,6 +91,7 @@ struct AdornedValue: View {
 
                 ForEach(additionalIconConfigs, id: \.id) { iconConfig in
                     Image(systemName: iconConfig.name)
+                        .imageScale(iconConfig.scale)
                         .foregroundStyle(
                             iconConfig.primaryColor,
                             iconConfig.secondaryColor

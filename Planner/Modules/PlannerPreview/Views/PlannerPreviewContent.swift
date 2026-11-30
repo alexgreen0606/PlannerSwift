@@ -116,8 +116,6 @@ private struct PlannerPreviewItemList: View {
     let hideLowerDivider: Bool
     let settings: Settings
 
-    @Environment(\.displayScale) private var displayScale
-
     // MARK: - Body
 
     var body: some View {
@@ -149,28 +147,8 @@ private struct PlannerPreviewItemList: View {
             }
 
             if !hideLowerDivider || item.id != items.last?.id {
-                dashedDivider
+                DashedLineView()
             }
         }
-    }
-
-    // MARK: - View Builders
-
-    private var dashedDivider: some View {
-        let lineWidth = 1 / displayScale
-
-        return Rectangle()
-            .fill(Color.clear)
-            .frame(height: lineWidth)
-            .overlay(
-                Rectangle()
-                    .stroke(
-                        .tertiary,
-                        style: StrokeStyle(
-                            lineWidth: lineWidth,
-                            dash: [2, 6]
-                        )
-                    )
-            )
     }
 }
