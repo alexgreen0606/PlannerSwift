@@ -35,6 +35,10 @@ class Location {
     @Relationship(inverse: \PlannerEvent.location)
     var plannerEvents: [PlannerEvent]?
 
+    // MARK: Sibling
+    @Relationship(inverse: \RoutineEventPlannerState.location)
+    var routineEventPlannerStates: [RoutineEventPlannerState]?
+
     init(
         name: String,
         subtitle: String? = nil,
