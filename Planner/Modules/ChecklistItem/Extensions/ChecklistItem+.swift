@@ -141,10 +141,4 @@ extension ChecklistItem {
     func sum(completed: Bool = false) -> Decimal {
         positiveSum(completed: completed) + negativeSum(completed: completed)
     }
-
-    // MARK: - Drafts
-
-    var draftValue: Decimal {
-        Decimal(valueInt) / 100 * Decimal(valueSign)
-    }
 }

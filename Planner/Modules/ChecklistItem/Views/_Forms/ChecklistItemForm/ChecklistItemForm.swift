@@ -25,7 +25,7 @@ struct ChecklistItemFormView: View {
         self.onDelete = nil
 
         _draftChecklistItem = State(
-            initialValue: ChecklistItem()
+            initialValue: DraftChecklistItem()
         )
     }
 
@@ -40,7 +40,7 @@ struct ChecklistItemFormView: View {
         self.onDelete = onDelete
 
         _draftChecklistItem = State(
-            initialValue: sourceItem.safeDraft
+            initialValue: DraftChecklistItem(item: sourceItem)
         )
     }
 
@@ -50,7 +50,7 @@ struct ChecklistItemFormView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
 
-    @State private var draftChecklistItem: ChecklistItem
+    @State private var draftChecklistItem: DraftChecklistItem
 
     @State private var hasTitleAutoFocused = false
     @State private var showDeleteConfirmation = false
@@ -266,9 +266,9 @@ struct ChecklistItemFormView: View {
                     CurrencyTextFieldView(
                         value: $draftChecklistItem.valueInt,
                         textColor: isValueFocused
-                            || draftChecklistItem.draftValue.isZero
+                            || draftChecklistItem.value.isZero
                             ? Color.label
-                            : draftChecklistItem.draftValue < 0
+                            : draftChecklistItem.value < 0
                                 ? Color.red : Color.green
                     )
                     .focused($isValueFocused)
@@ -442,7 +442,7 @@ struct ChecklistItemFormView: View {
             sourceItem: sourceItem,
             parentItem: parentItem,
             sortedSiblingItems: sortedSiblingItems,
-            draftItem: draftChecklistItem
+            draft: draftChecklistItem
         )
 
         dismiss()

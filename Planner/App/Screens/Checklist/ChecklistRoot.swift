@@ -34,8 +34,8 @@ struct ChecklistRootView: View {
         )
 
         self._listEngine = StateObject(
-            wrappedValue: ListEngine_old<ChecklistItem>(
-                toggleState: ListItemToggleState_old(
+            wrappedValue: ListEngine<ChecklistItem>(
+                toggleState: ListItemToggleState(
                     isToggled: { $0.isCompleted },
                     setIsToggled: { $0.isCompleted = $1 }
                 ),
@@ -52,7 +52,7 @@ struct ChecklistRootView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
 
-    @StateObject private var listEngine: ListEngine_old<ChecklistItem>
+    @StateObject private var listEngine: ListEngine<ChecklistItem>
 
     @State private var itemSheetContext: ChecklistItemSheetContext?
     @State private var showEditSheet = false
@@ -82,16 +82,17 @@ struct ChecklistRootView: View {
     // MARK: - Body
 
     var body: some View {
-        ToastRootView_old(listEngine: listEngine) {
+        ToastRootView(listEngine: listEngine) {
             NavigationStack {
                 ScrollViewReader { scrollProxy in
-                    SortableTextfieldListView_old(
+                    SortableTextfieldListView(
                         sortedItems: sortedItems,
                         pendingHeader: valueSpread(completed: false),
                         completedHeader: valueSpread(completed: true),
                         hideToggles: checklist.hideToggles,
                         createItem: createItem,
                         moveItem: moveItem,
+                        deleteItem: deleteItem,
                         onCommitItem: handleItemChange,
                         onAdornmentClick: openItem,
                         sortedPendingItems: sortedPendingItems,
@@ -187,7 +188,7 @@ struct ChecklistRootView: View {
                     visibleItems: visibleItems
                 )
             } else {
-                SelectAllToggleView_old(visibleItems: visibleItems)
+                SelectAllToggleView(visibleItems: visibleItems)
             }
         }
     }
@@ -202,7 +203,7 @@ struct ChecklistRootView: View {
     }
 
     private func actionToolbar(scrollProxy: ScrollViewProxy) -> some View {
-        ListActionToolbarView_old<
+        ListActionToolbarView<
             ChecklistItem,
             SelectedItemActionsView
         >(
@@ -258,6 +259,10 @@ struct ChecklistRootView: View {
         }
     }
 
+    private func deleteItem(_ item: ChecklistItem) {
+        modelContext.safeDelete(item)
+    }
+
     private func handleItemChange(item: ChecklistItem) {
         modelContext.handleChecklistItemChange(item: item)
     }
@@ -272,7 +277,7 @@ struct ChecklistRootView: View {
     }
 
     private func createLowerItem(scrollProxy: ScrollViewProxy) {
-        let targetIndex = getInsertionIndex_old(
+        let targetIndex = getInsertionIndex(
             pendingIndex: sortedPendingItems.count,
             sortedPendingItems: sortedPendingItems,
             sortedItems: sortedItems

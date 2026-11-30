@@ -8,7 +8,7 @@
 struct ChecklistItemSheetContext: Identifiable {
     var checklistItem: ChecklistItem
 
-    var id: String {
-        checklistItem.transitionId
+    var id: ChecklistItem.ID {
+        checklistItem.id
     }
 }

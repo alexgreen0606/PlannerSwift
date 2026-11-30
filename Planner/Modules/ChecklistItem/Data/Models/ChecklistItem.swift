@@ -9,7 +9,8 @@ import SwiftData
 import SwiftUI
 
 @Model
-final class ChecklistItem: ListItemDetails {
+final class ChecklistItem: nonisolated ListItem {
+    typealias Draft = ChecklistItemDraft
 
     var stableId: UUID = UUID()
 
@@ -45,17 +46,6 @@ final class ChecklistItem: ListItemDetails {
     )
     var items: [ChecklistItem]?
 
-    /// Used for form currency fields.
-    @Transient
-    var valueInt: Int = 0
-
-    /// Used for form currency fields. (1 is positive, -1 is negative)
-    @Transient
-    var valueSign: Int = 1
-
-    @Transient
-    var draft: ChecklistItem?
-
     init(
         title: String = "",
         type: ChecklistItemType = .checklist,
@@ -70,13 +60,13 @@ final class ChecklistItem: ListItemDetails {
         parent?.items.safeAppend(self)
     }
 
-    // MARK: Create from a draft.
+    // MARK: Create from a form draft.
     init(
-        draft: ChecklistItem,
+        draft: DraftChecklistItem,
         sortIndex: Double,
         parent: ChecklistItem
     ) {
-        title = draft.title
+        title = draft.title.trimmed
         type = draft.type
         color = draft.color
         value = draft.value
@@ -92,59 +82,44 @@ final class ChecklistItem: ListItemDetails {
 
         parent.items.safeAppend(self)
     }
+}
 
-    // MARK: Create a draft.
-    required init(draftOf source: ChecklistItem) {
-        stableId = source.stableId
-        title = source.title
-        type = source.type
-        color = source.color
-        isCompleted = source.isCompleted
-        value = source.value
-        financeVariant = source.financeVariant
-        notes = source.notes.trimmed
-        month = source.month
-        day = source.day
-        year = source.year
-        hideToggles = source.hideToggles
-        sortIndex = source.sortIndex
-        showCompleted = source.showCompleted
+// MARK: - Extension Helpers
 
-        // Form helpers:
+extension ChecklistItem {
+    /// Keyed by `stableId` (rather than the SwiftData `PersistentIdentifier`) so the ID stays
+    /// constant before and after the item's first save.
+    nonisolated var id: UUID {
+        stableId
+    }
+}
 
-        valueInt = NSDecimalNumber(decimal: abs(source.value) * 100).intValue
-        valueSign = source.value < 0 ? -1 : 1
+// MARK: - Draft
+
+/// An in-memory editing buffer for a `ChecklistItem` being edited inline in a list.
+///
+/// Drafts are owned by `ListEngine` (keyed by `stableId`) so they survive row re-creation
+/// while editing. Full edits happen through `DraftChecklistItem` in `ChecklistItemFormView`.
+@Observable
+final class ChecklistItemDraft: ListItemDraft {
+    var title: String = ""
+
+    init(item: ChecklistItem) {
+        sync(from: item)
     }
 
-    @MainActor
-    func syncDraft() {
-        guard let draft else { return }
-
-        draft.title = title
-        draft.type = type
-        draft.color = color
-        draft.value = value
-        draft.financeVariantRawValue = financeVariantRawValue
-        draft.notes = notes.trimmed
-        draft.month = month
-        draft.day = day
-        draft.year = year
-        draft.hideToggles = hideToggles
+    /// Updates this draft to match the item.
+    func sync(from item: ChecklistItem) {
+        title = item.title
     }
 
-    @MainActor
-    func commitDraft() {
-        guard let draft else { return }
+    /// Updates the item to match this draft.
+    func commit(to item: ChecklistItem) {
+        item.title = title.trimmed
+    }
 
-        title = draft.title.trimmed
-        type = draft.type
-        color = draft.color
-        value = draft.value
-        financeVariantRawValue = draft.financeVariantRawValue
-        notes = draft.notes.trimmed
-        month = draft.month
-        day = draft.day
-        year = draft.year
-        hideToggles = draft.hideToggles
+    /// Special handler called before creating new items.
+    func commitTitle(to item: ChecklistItem) {
+        item.title = title.trimmed
     }
 }

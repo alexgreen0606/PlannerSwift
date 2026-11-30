@@ -29,7 +29,7 @@ struct ChecklistNavigationView: View {
 
     var body: some View {
         if let rootFolder {
-            ToastRootView_old {
+            ToastRootView {
                 NavigationStack(path: $folderPath) {
                     // MARK: Root Folder Root
 

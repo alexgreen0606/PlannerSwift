@@ -105,16 +105,11 @@ extension ModelContext {
         sourceItem: ChecklistItem?,
         parentItem: ChecklistItem?,
         sortedSiblingItems: [ChecklistItem]?,
-        draftItem: ChecklistItem
+        draft: DraftChecklistItem
     ) {
-        draftItem.title = draftItem.title.trimmed
-        draftItem.notes = draftItem.notes.trimmed
-        draftItem.value = draftItem.draftValue
-
         if let sourceItem {
             // Edit existing item.
-            sourceItem.commitDraft()
-            sourceItem.syncDraft()
+            draft.commit(to: sourceItem)
 
         } else if let parentItem, let sortedSiblingItems {
 
@@ -126,7 +121,7 @@ extension ModelContext {
             // Create new item.
             insert(
                 ChecklistItem(
-                    draft: draftItem,
+                    draft: draft,
                     sortIndex: sortIndex,
                     parent: parentItem
                 )
