@@ -35,8 +35,6 @@ extension PlannerEvent: PlannerEventLocationHelpers {
         time = routineEventContext.date(on: startOfDay)
 
         routineEventRecordContext.syncedVersion = routineEventContext.version
-
-        syncDraft()
     }
 
     @MainActor

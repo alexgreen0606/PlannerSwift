@@ -11,7 +11,7 @@ import SwiftData
 import SwiftDate
 
 @Model
-final class PlannerEvent: EventListItem {
+final class PlannerEvent {
 
     var stableId: UUID = UUID()
 
@@ -42,9 +42,6 @@ final class PlannerEvent: EventListItem {
         inverse: \EKEventContext.plannerEvent
     )
     var eKEventContext: EKEventContext?
-
-    @Transient
-    var draft: PlannerEvent?
 
     // MARK: Routine Event
     init(
@@ -79,37 +76,5 @@ final class PlannerEvent: EventListItem {
     init(datestamp: String, sortDate: Date) {
         self.datestamp = datestamp
         self.sortDate = sortDate
-    }
-
-    // MARK: Create a draft.
-    required init(draftOf source: PlannerEvent) {
-        stableId = source.stableId
-        title = source.title
-        notes = source.notes
-        time = source.time
-        datestamp = source.datestamp
-        isFlagged = source.isFlagged
-    }
-
-    @MainActor
-    func syncDraft() {
-        guard let draft else { return }
-
-        draft.title = title
-        draft.notes = notes
-        draft.time = time
-        draft.datestamp = datestamp
-        draft.isFlagged = isFlagged
-    }
-
-    @MainActor
-    func commitDraft() {
-        guard let draft else { return }
-
-        title = draft.title.trimmed
-        notes = draft.notes.trimmed
-        time = draft.time
-        datestamp = draft.datestamp
-        isFlagged = draft.isFlagged
     }
 }

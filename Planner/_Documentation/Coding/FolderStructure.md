@@ -72,7 +72,7 @@ When one screen switches between several views, as `PlannerTab` does between lis
 |---|---|
 | **Birthday** | Birthday calendar events matched to contacts (`ContactService`, `PlannerBirthdayItem`, `BirthdayLabel`). |
 | **ChecklistItem** | Checklists, folders, and their items: model, predicates, changes, navigation, and forms. |
-| **Event** | Protocols shared by `PlannerEvent` and `RoutineEventContext` (`EventDetails`, `EventListItem`) and the shared sort-date algorithm (`generateSortDate`). |
+| **Event** | The `EventDetails` protocol (used by `RoutineEventContext`) and the shared sort-date algorithm (`generateSortDate`). |
 | **EventKit** | Access to the system calendar: `CalendarService`, `PlannerEkEventLoader`, `EkEventPlannerState` (Planner-only state for calendar events), and EventKit extensions. |
 | **Location** | `Location` model, `LocationService` (device location), `LocationSearchService`, and the location form. |
 | **Onboarding** | The onboarding flow: shared frame and buttons (`Views/`) and each step (`Screens/`). |
