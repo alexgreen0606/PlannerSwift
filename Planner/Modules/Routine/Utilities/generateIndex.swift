@@ -8,23 +8,6 @@
 import SwiftData
 import SwiftUI
 
-// MARK: - Routine Event Caller
-@MainActor
-func generateRoutineEventIndex(
-    near sourceId: UUID,
-    from sourceSortedRoutineEvents: [RoutineEvent],
-    to destinationSortedRoutineEvents: [RoutineEvent]
-) -> Int {
-    return generateIndex(
-        near: sourceId,
-        from: sourceSortedRoutineEvents,
-        to: destinationSortedRoutineEvents,
-        destinationComparatorId: {
-            $0.routineEventContext?.stableId
-        }
-    )
-}
-
 // MARK: Planner Event Caller
 @MainActor
 func generateRoutineRecordIndex(

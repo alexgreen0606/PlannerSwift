@@ -72,12 +72,6 @@ extension RoutineEventSeries {
         return matches.first(where: \.isCustomized) ?? matches.first
     }
 
-    /// Weekdays the series appears on as of the given day that don't have a position yet.
-    /// The caller must create a placement for each before the series can be shown in that routine.
-    func weekdaysMissingPlacement(on datestamp: String) -> Set<Weekday> {
-        weekdays(on: datestamp).filter { placement(for: $0) == nil }
-    }
-
     // MARK: - Version Splitting
 
     /// The version to edit today. If the active version already applied to a past day,

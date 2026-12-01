@@ -9,47 +9,29 @@ import SwiftData
 import SwiftDate
 import SwiftUI
 
+/// Edits a routine event series as of today.
 struct RoutineEventFormView: View {
-    private let sourceRoutineEventContext: RoutineEventContext?
-    private let sourceRoutine: Routine?
-    private let sourceWeekday: Weekday?
-    private let sourceSortedRoutineEvents: [RoutineEvent]?
-    private let settings: Settings
+    private let series: RoutineEventSeries
+    private let sourceWeekday: Weekday
+    private let sourceSortedItems: [RoutineEventItem]
     private let openRoutine: (Weekday) -> Void
 
-    // MARK: Create Routine Event (Dashboard)
-    init(settings: Settings, openRoutine: @escaping (Weekday) -> Void) {
-        self.sourceRoutineEventContext = nil
-        self.sourceRoutine = nil
-        self.sourceWeekday = nil
-        self.sourceSortedRoutineEvents = nil
-        self.settings = settings
-        self.openRoutine = openRoutine
-
-        self._draftRoutineEvent = State(
-            initialValue: DraftRoutineEvent()
-        )
-    }
-
-    // MARK: Edit Routine Event (Routine)
     init(
-        sourceRoutineEventContext: RoutineEventContext,
-        sourceRoutine: Routine,
+        series: RoutineEventSeries,
         sourceWeekday: Weekday,
-        sourceSortedRoutineEvents: [RoutineEvent],
-        settings: Settings,
+        sourceSortedItems: [RoutineEventItem],
+        todaystamp: String,
         openRoutine: @escaping (Weekday) -> Void
     ) {
-        self.sourceRoutineEventContext = sourceRoutineEventContext
-        self.sourceRoutine = sourceRoutine
+        self.series = series
         self.sourceWeekday = sourceWeekday
-        self.sourceSortedRoutineEvents = sourceSortedRoutineEvents
-        self.settings = settings
+        self.sourceSortedItems = sourceSortedItems
         self.openRoutine = openRoutine
 
-        _draftRoutineEvent = State(
-            initialValue: DraftRoutineEvent(
-                routineEventContext: sourceRoutineEventContext
+        _draft = State(
+            initialValue: DraftRoutineEventSeries(
+                series: series,
+                todaystamp: todaystamp
             )
         )
     }
@@ -60,11 +42,10 @@ struct RoutineEventFormView: View {
     @Environment(\.showToast) private var showToast
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
-    @EnvironmentObject private var plannerService: PlannerService
     @EnvironmentObject private var calendarService: CalendarService
     @EnvironmentObject private var todayService: TodayService
 
-    @State private var draftRoutineEvent: DraftRoutineEvent
+    @State private var draft: DraftRoutineEventSeries
 
     @State private var showDeleteConfirmation = false
     @State private var showTimePicker = false
@@ -73,21 +54,17 @@ struct RoutineEventFormView: View {
     @FocusState private var isTitleFocused
     @FocusState private var isNotesFocused: Bool
 
-    private var isCreateForm: Bool {
-        sourceRoutineEventContext == nil
-    }
-
     private var canSave: Bool {
-        !draftRoutineEvent.title.trimmed.isEmpty
-            && !draftRoutineEvent.weekdays.isEmpty
+        !draft.title.trimmed.isEmpty
+            && !draft.weekdays.isEmpty
     }
 
     private var dateInUtc: DateInRegion? {
-        guard draftRoutineEvent.hasTime else {
+        guard draft.hasTime else {
             return nil
         }
 
-        return DateInRegion(draftRoutineEvent.date, region: .UTC)
+        return DateInRegion(draft.date, region: .UTC)
     }
 
     // MARK: - Body
@@ -96,7 +73,7 @@ struct RoutineEventFormView: View {
         NavigationStack {
             Form {
                 FormTitleFieldView(
-                    text: $draftRoutineEvent.title,
+                    text: $draft.title,
                     hasAutoFocused: $hasTitleAutoFocused,
                     isFocused: $isTitleFocused
                 )
@@ -105,20 +82,18 @@ struct RoutineEventFormView: View {
                 detailsSection
 
                 FormNotesFieldView(
-                    notes: $draftRoutineEvent.notes,
+                    notes: $draft.notes,
                     isFocused: $isNotesFocused
                 )
             }
             .toolbar {
                 cancelButton
 
-                FormSaveButtonView(canSave: canSave, save: saveRoutineEvent)
+                FormSaveButtonView(canSave: canSave, save: saveSeries)
 
                 deleteButton
             }
-            .navigationTitle(
-                isCreateForm ? "Create Recurring Event" : "Edit Recurring Event"
-            )
+            .navigationTitle("Edit Recurring Event")
             .navigationBarTitleDisplayMode(.inline)
         }
         .safeAreaBar(edge: .bottom) {
@@ -126,7 +101,7 @@ struct RoutineEventFormView: View {
         }
 
         // MARK: Blur the title field whenever the weekdays change.
-        .onChange(of: draftRoutineEvent.weekdays) { _, _ in
+        .onChange(of: draft.weekdays) { _, _ in
             isTitleFocused = false
         }
     }
@@ -139,11 +114,11 @@ struct RoutineEventFormView: View {
             CancelButtonView(cancel: {
                 isTitleFocused = false
 
-                if let sourceRoutineEventContext,
-                    sourceRoutineEventContext.title.trimmed.isEmpty
+                if series.version(on: todayService.todaystamp)?.title.trimmed
+                    .isEmpty ?? true
                 {
-                    // The title was empty when this sheet was opened. Delete the event.
-                    deleteSourceRoutineEvent()
+                    // The title was empty when this sheet was opened. Remove the event.
+                    removeFromSourceWeekday()
                 }
 
                 dismiss()
@@ -153,27 +128,25 @@ struct RoutineEventFormView: View {
 
     @ToolbarContentBuilder
     private var deleteButton: some ToolbarContent {
-        if !isCreateForm {
-            ToolbarItem(placement: .bottomBar) {
-                ActionButtonView(
-                    label: "Delete Recurring Event",
-                    systemImage: "trash",
-                    color: Color.red,
-                    onTap: {
-                        showDeleteConfirmation = true
-                    }
-                )
-                .withConfirmation(
-                    deleteRoutineEventConfig(
-                        routineEventContext: sourceRoutineEventContext!,
-                        inForm: true,
-                        delete: deleteEvent
-                    ),
-                    isPresented: $showDeleteConfirmation
-                )
-            }
-            .sharedBackgroundVisibility(.hidden)
+        ToolbarItem(placement: .bottomBar) {
+            ActionButtonView(
+                label: "Delete Recurring Event",
+                systemImage: "trash",
+                color: Color.red,
+                onTap: {
+                    showDeleteConfirmation = true
+                }
+            )
+            .withConfirmation(
+                deleteRoutineEventConfig(
+                    title: draft.title.trimmed,
+                    inForm: true,
+                    delete: endSeries
+                ),
+                isPresented: $showDeleteConfirmation
+            )
         }
+        .sharedBackgroundVisibility(.hidden)
     }
 
     // MARK: - View Builders
@@ -188,7 +161,7 @@ struct RoutineEventFormView: View {
 
     private var daysSection: some View {
         Section {
-            WeekdayPickerView(selectedWeekdays: $draftRoutineEvent.weekdays)
+            WeekdayPickerView(selectedWeekdays: $draft.weekdays)
         }
         .listSectionMargins(.vertical, 0)
         .discreetListItem()
@@ -207,7 +180,7 @@ struct RoutineEventFormView: View {
                     systemImageName: "clock",
                     value: "Add Time"
                 ) {
-                    draftRoutineEvent.hasTime = true
+                    draft.hasTime = true
                     togglePicker()
                 }
             }
@@ -221,7 +194,7 @@ struct RoutineEventFormView: View {
             VStack {
                 DatePicker(
                     "",
-                    selection: $draftRoutineEvent.date,
+                    selection: $draft.date,
                     displayedComponents: .hourAndMinute
                 )
                 .datePickerStyle(.wheel)
@@ -231,7 +204,7 @@ struct RoutineEventFormView: View {
                     label: "Remove Time",
                     systemImage: "xmark"
                 ) {
-                    draftRoutineEvent.hasTime = false
+                    draft.hasTime = false
                     togglePicker()
                 }
             }
@@ -258,13 +231,12 @@ struct RoutineEventFormView: View {
 
     // MARK: - Functions
 
-    private func saveRoutineEvent() {
-        modelContext.updateRoutineEventContext(
-            sourceRoutineEventContext,
-            with: draftRoutineEvent,
-            sourceSortedRoutineEvents: sourceSortedRoutineEvents,
+    private func saveSeries() {
+        modelContext.updateRoutineEventSeries(
+            series,
+            with: draft,
+            sourceSortedItems: sourceSortedItems,
             todayStartOfDay: todayService.todayStartOfDay,
-            plannerService: plannerService,
             ekEventStore: calendarService.ekEventStore
         )
 
@@ -273,21 +245,30 @@ struct RoutineEventFormView: View {
         showNotification()
     }
 
-    private func deleteEvent() {
+    private func endSeries() {
         dismiss()
-        deleteSourceRoutineEvent()
+
+        modelContext.endRoutineEventSeries(
+            [series],
+            todayStartOfDay: todayService.todayStartOfDay,
+            ekEventStore: calendarService.ekEventStore
+        )
     }
 
-    private func showNotification() {
-        guard
-            isCreateForm
-                || (sourceWeekday != nil
-                    && !draftRoutineEvent.weekdays.contains(sourceWeekday!))
-        else {
-            return
-        }
+    private func removeFromSourceWeekday() {
+        modelContext.removeRoutineEventSeries(
+            [series],
+            from: sourceWeekday,
+            todayStartOfDay: todayService.todayStartOfDay,
+            ekEventStore: calendarService.ekEventStore
+        )
+    }
 
-        let selectedWeekdays = draftRoutineEvent.weekdays
+    /// Shown when the event leaves the routine it was opened from.
+    private func showNotification() {
+        let selectedWeekdays = draft.weekdays
+
+        guard !selectedWeekdays.contains(sourceWeekday) else { return }
 
         let subtitle: LocalizedStringKey? = {
             guard selectedWeekdays.count == 1,
@@ -310,49 +291,27 @@ struct RoutineEventFormView: View {
             )
         }()
 
-        let canOpenDestinationRoutine = {
+        let onClick: (() -> Void)? = {
             guard selectedWeekdays.count == 1,
                 let weekday = selectedWeekdays.first
-            else { return false }
+            else { return nil }
 
-            return weekday != sourceWeekday
+            return { openRoutine(weekday) }
         }()
 
-        let onClick =
-            canOpenDestinationRoutine
-            ? {
-                openRoutine(selectedWeekdays.first!)
-            } : nil
-
-        if sourceRoutineEventContext != nil {
-            showToast(
-                Toast(
-                    title: "Successfully moved recurring event!",
-                    subtitle: subtitle,
-                    customSubtitle: customSubtitle,
-                    iconConfig: IconConfig(
-                        name: "arrow.left.arrow.right",
-                        primaryColor: Color.label,
-                        secondaryColor: Color.label
-                    ),
-                    action: onClick
-                )
+        showToast(
+            Toast(
+                title: "Successfully moved recurring event!",
+                subtitle: subtitle,
+                customSubtitle: customSubtitle,
+                iconConfig: IconConfig(
+                    name: "arrow.left.arrow.right",
+                    primaryColor: Color.label,
+                    secondaryColor: Color.label
+                ),
+                action: onClick
             )
-        } else {
-            showToast(
-                Toast(
-                    title: "Successfully created recurring event!",
-                    subtitle: subtitle,
-                    customSubtitle: customSubtitle,
-                    iconConfig: IconConfig(
-                        name: "repeat",
-                        primaryColor: Color.label
-                    ),
-                    variant: .tab,
-                    action: onClick
-                )
-            )
-        }
+        )
     }
 
     private func togglePicker() {
@@ -361,19 +320,5 @@ struct RoutineEventFormView: View {
         withAnimation {
             showTimePicker.toggle()
         }
-    }
-
-    private func deleteSourceRoutineEvent() {
-        guard
-            let sourceRoutineEventContext,
-            let sourceRoutine
-        else { return }
-
-        modelContext.removeRoutineEventContextsFromRoutine(
-            routineEventContexts: [sourceRoutineEventContext],
-            routine: sourceRoutine,
-            todayStartOfDay: todayService.todayStartOfDay,
-            ekEventStore: calendarService.ekEventStore
-        )
     }
 }

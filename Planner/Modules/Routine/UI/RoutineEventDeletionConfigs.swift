@@ -10,19 +10,19 @@ import SwiftUI
 // MARK: - Single Delete
 
 func deleteRoutineEventConfig(
-    routineEventContext: RoutineEventContext,
+    title: String,
     inForm: Bool = false,
     delete: @escaping () -> Void
 ) -> ConfirmationConfig {
     ConfirmationConfig(
         title:
             deleteSingleItemMessage(
-                title: routineEventContext.title,
+                title: title,
                 type: "recurring event",
                 inForm: inForm
             ),
         message:
-            "Associated planner and calendar events will be deleted. \(UI.GENERIC_DELETE_WARNING)",
+            "Upcoming planner and calendar events will be deleted. Past planners are unaffected.",
         actions: [
             ConfirmationAction(
                 title: "Delete Recurring Event",
@@ -35,26 +35,25 @@ func deleteRoutineEventConfig(
 // MARK: - Single Weekday Remove
 
 func removeRoutineEventFromWeekdayConfig(
-    routineEventContext: RoutineEventContext,
-    weekday: Weekday,
+    item: RoutineEventItem,
     remove: @escaping () -> Void,
     delete: @escaping () -> Void
 ) -> ConfirmationConfig {
-    if routineEventContext.safeRoutineEvents.count == 1 {
+    if item.weekdays.count < 2 {
         return deleteRoutineEventConfig(
-            routineEventContext: routineEventContext,
+            title: item.title,
             delete: delete
         )
     }
 
     return ConfirmationConfig(
         title:
-            "Remove \"\(routineEventContext.title)\" from \(weekday.label)s?",
+            "Remove \"\(item.title)\" from \(item.weekday.label)s?",
         message:
-            "Associated planner and calendar events will be deleted. \(UI.GENERIC_DELETE_WARNING)",
+            "Upcoming planner and calendar events will be deleted. Past planners are unaffected. \(UI.GENERIC_DELETE_WARNING)",
         actions: [
             ConfirmationAction(
-                title: "Remove From \(weekday.label)s",
+                title: "Remove From \(item.weekday.label)s",
                 role: .confirm,
                 handler: remove
             ),
@@ -69,17 +68,16 @@ func removeRoutineEventFromWeekdayConfig(
 // MARK: - Bulk Weekday Remove
 
 func bulkRemoveRoutineEventFromWeekdayConfig(
-    routineEventContexts: [RoutineEventContext],
+    items: [RoutineEventItem],
     weekday: Weekday,
     remove: @escaping () -> Void,
     delete: @escaping () -> Void
 ) -> ConfirmationConfig {
-    let count = routineEventContexts.count
+    let count = items.count
 
-    if count == 1, let routineEventContext = routineEventContexts.first {
+    if count == 1, let item = items.first {
         return removeRoutineEventFromWeekdayConfig(
-            routineEventContext: routineEventContext,
-            weekday: weekday,
+            item: item,
             remove: remove,
             delete: delete
         )
@@ -88,7 +86,7 @@ func bulkRemoveRoutineEventFromWeekdayConfig(
     return ConfirmationConfig(
         title: "Remove \(count) events from \(weekday.label)s?",
         message:
-            "Associated planner and calendar events will be deleted. \(UI.GENERIC_DELETE_WARNING)",
+            "Upcoming planner and calendar events will be deleted. Past planners are unaffected. \(UI.GENERIC_DELETE_WARNING)",
         actions: [
             ConfirmationAction(
                 title:
@@ -114,7 +112,7 @@ func deleteRoutineConfig(
         title:
             "Delete \(weekday.label) routine?",
         message:
-            "Associated planner and calendar events will be deleted. \(UI.GENERIC_DELETE_WARNING)",
+            "Upcoming planner and calendar events will be deleted. Past planners are unaffected. \(UI.GENERIC_DELETE_WARNING)",
         actions: [
             ConfirmationAction(
                 title: "Delete \(weekday.label) Routine",

@@ -15,14 +15,4 @@ extension Routine {
             $0.weekdayRawValue == weekdayRawValue
         }
     }
-    
-    static func routines(
-        for weekdays: Set<Weekday>
-    ) -> Predicate<Routine> {
-        let rawValueSet = Set(weekdays.map(\.rawValue))
-        
-        return #Predicate<Routine> {
-            rawValueSet.contains($0.weekdayRawValue)
-        }
-    }
 }

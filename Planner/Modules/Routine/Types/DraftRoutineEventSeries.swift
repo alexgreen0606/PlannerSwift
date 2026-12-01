@@ -50,8 +50,8 @@ extension DraftRoutineEventSeries {
 
     /// Updates the series to match this draft, splitting the active version if needed.
     ///
-    /// Note: Newly added weekdays may not have a position yet. The caller must create a placement
-    /// for each weekday in `series.weekdaysMissingPlacement(on:)`.
+    /// Note: Weekday side effects (positioning added weekdays and deleting occurrences of removed
+    /// weekdays) are handled by `ModelContext.updateRoutineEventSeries`.
     func commit(to series: RoutineEventSeries, todaystamp: String) {
         guard let current = series.version(on: todaystamp),
             differs(from: current),

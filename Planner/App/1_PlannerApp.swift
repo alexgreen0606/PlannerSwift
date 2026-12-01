@@ -25,14 +25,18 @@ struct PlannerApp: App {
 
             ChecklistItem.self,
 
-            Routine.self,
-            RoutineEvent.self,
-            RoutineEventContext.self,
+            RoutineEventSeries.self,
+            RoutineEventVersion.self,
+            RoutineEventPlacement.self,
+            RoutineEventPlannerState.self,
 
             EkEventPlannerState.self,
 
             // Note: These are deprecated in favor of the new PlannerItem approach.
             EKEventContext.self,
+            Routine.self,
+            RoutineEvent.self,
+            RoutineEventContext.self,
             RoutineEventRecordContext.self,
         ])
 

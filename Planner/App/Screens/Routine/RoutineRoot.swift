@@ -11,67 +11,56 @@ import SwiftUI
 
 struct RoutineRootView: View {
     @Binding var routineCoverContext: Weekday?
-    private let routine: Routine
-    private let sortedRoutineEvents: [RoutineEvent]
+    private let sortedItems: [RoutineEventItem]
     private let weekday: Weekday
     private let settings: Settings
 
     init(
         routineCoverContext: Binding<Weekday?>,
-        routine: Routine,
-        sortedRoutineEvents: [RoutineEvent],
+        sortedItems: [RoutineEventItem],
         weekday: Weekday,
         settings: Settings
     ) {
         self._routineCoverContext = routineCoverContext
-        self.routine = routine
-        self.sortedRoutineEvents = sortedRoutineEvents
+        self.sortedItems = sortedItems
         self.weekday = weekday
         self.settings = settings
 
-        self._routineEngine = StateObject(
-            wrappedValue: ListEngine_old<RoutineEventContext>(settings: settings)
+        self._listEngine = StateObject(
+            wrappedValue: ListEngine<RoutineEventItem>(settings: settings)
         )
     }
 
     @AppStorage("accentColor") var accentColor: AccentColor =
         .blue
 
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
     @EnvironmentObject private var calendarService: CalendarService
-    @EnvironmentObject private var plannerService: PlannerService
     @EnvironmentObject private var todayService: TodayService
 
-    @StateObject private var routineEngine: ListEngine_old<RoutineEventContext>
+    @StateObject private var listEngine: ListEngine<RoutineEventItem>
 
     @State private var showTransferSheet = false
     @State private var routineEventSheetContext: RoutineEventSheetContext? = nil
 
-    @State private var invalidatedEventIds: Set<UUID> = []
-
     @Namespace private var namespace
-
-    private var sortedRoutineEventContexts: [RoutineEventContext] {
-        sortedRoutineEvents.compactMap(\.routineEventContext)
-    }
 
     // MARK: - Body
 
     var body: some View {
-        ToastRootView_old(listEngine: routineEngine) {
+        ToastRootView(listEngine: listEngine) {
             NavigationStack {
                 ScrollViewReader { scrollProxy in
-                    SortableTextfieldListView_old(
-                        sortedItems: sortedRoutineEventContexts,
+                    SortableTextfieldListView(
+                        sortedItems: sortedItems,
                         itemsLabel: "\(weekday.label) Routine",
-                        createItem: createEvent,
-                        moveItem: moveEvent,
-                        deleteItem: deleteEvent,
-                        onCommitItem: handleEventChange,
-                        onAdornmentClick: openEvent,
+                        createItem: createItem,
+                        moveItem: moveItem,
+                        deleteItem: removeItemFromWeekday,
+                        onCommitItem: handleItemChange,
+                        onAdornmentClick: openItem,
                         tint: { _ in accentColor.swiftUiColor },
-                        toggleConfig: eventToggleConfig,
+                        toggleConfig: itemToggleConfig,
                         leftAdornment: { _ in EmptyView() },
                         rightAdornment: timeAdornment,
                         bottomAdornment: weekdaysAdornment,
@@ -96,9 +85,8 @@ struct RoutineRootView: View {
 
             .sheet(isPresented: $showTransferSheet) {
                 TransferRoutineEventsFormView(
-                    sourceDayOfWeek: weekday,
-                    sourceSortedRoutineEvents: sortedRoutineEvents,
-                    settings: settings,
+                    sourceWeekday: weekday,
+                    sourceSortedItems: sortedItems,
                     openRoutine: openRoutine
                 )
                 .navigationTransition(
@@ -108,17 +96,16 @@ struct RoutineRootView: View {
                     )
                 )
             }
-            .environmentObject(routineEngine)
+            .environmentObject(listEngine)
 
             // MARK: Routine Event Form
 
             .sheet(item: $routineEventSheetContext) { context in
                 RoutineEventFormView(
-                    sourceRoutineEventContext: context.routineEvent,
-                    sourceRoutine: routine,
+                    series: context.series,
                     sourceWeekday: weekday,
-                    sourceSortedRoutineEvents: sortedRoutineEvents,
-                    settings: settings,
+                    sourceSortedItems: sortedItems,
+                    todaystamp: todayService.todaystamp,
                     openRoutine: openRoutine
                 )
                 .navigationTransition(
@@ -136,10 +123,10 @@ struct RoutineRootView: View {
     @ToolbarContentBuilder
     private var topLeadingToolbar: some ToolbarContent {
         ToolbarItem(placement: .topBarLeading) {
-            if !routineEngine.isSelectMode {
+            if !listEngine.isSelectMode {
                 BackButtonView()
             } else {
-                CancelButtonView(cancel: routineEngine.toggleSelectMode)
+                CancelButtonView(cancel: listEngine.toggleSelectMode)
             }
         }
     }
@@ -147,15 +134,13 @@ struct RoutineRootView: View {
     @ToolbarContentBuilder
     private var topTrailingToolbar: some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {
-            if !routineEngine.isSelectMode {
+            if !listEngine.isSelectMode {
                 RoutineActionMenuView(
-                    routine: routine,
-                    routineEvents: sortedRoutineEventContexts,
-                    weekday: weekday,
-                    settings: settings
+                    sortedItems: sortedItems,
+                    weekday: weekday
                 )
             } else {
-                SelectAllToggleView_old(visibleItems: sortedRoutineEventContexts)
+                SelectAllToggleView(visibleItems: sortedItems)
             }
         }
     }
@@ -163,17 +148,19 @@ struct RoutineRootView: View {
     // MARK: - View Builders
 
     @ViewBuilder
-    private func timeAdornment(event: RoutineEventContext) -> some View {
-        if let time = event.time {
+    private func timeAdornment(item: RoutineEventItem) -> some View {
+        if let time = item.time {
             Time(timeInRegion: DateInRegion(time, region: .UTC))
         }
     }
 
     @ViewBuilder
-    private func weekdaysAdornment(event: RoutineEventContext) -> some View {
-        if event.weekdays.count > 1 {
+    private func weekdaysAdornment(item: RoutineEventItem) -> some View {
+        let weekdays = item.weekdays
+
+        if weekdays.count > 1 {
             WeekdaySpreadView(
-                selected: event.weekdays,
+                selected: weekdays,
                 scale: 0.8,
                 accentColor: Color.secondary
             )
@@ -182,76 +169,72 @@ struct RoutineRootView: View {
     }
 
     private func actionToolbar(scrollProxy: ScrollViewProxy) -> some View {
-        ListActionToolbarView_old<
-            RoutineEventContext,
+        ListActionToolbarView<
+            RoutineEventItem,
             SelectedRoutineEventActionsView
         >(
             keyboardAccessory: ListKeyboardAccessoryView(
                 iconImageNames: ["info"],
-                onIconTap: handleToolbarTap
+                onIconTap: openFocusedItem
             ),
             selectedItemActions: SelectedRoutineEventActionsView(
                 showTransferSheet: $showTransferSheet,
-                routine: routine,
                 weekday: weekday,
-                namespace: namespace,
-                settings: settings
+                namespace: namespace
             ),
             createItem: {
-                createLowerEvent(scrollProxy: scrollProxy)
+                createLowerItem(scrollProxy: scrollProxy)
             }
         )
     }
 
     // MARK: - Functions
 
-    private func createEvent(at index: Int) {
-        routineEngine.pendingFocusId = modelContext.createRoutineEventContext(
+    private func createItem(at index: Int) {
+        listEngine.pendingFocusId = modelContext.createRoutineEventSeries(
             at: index,
-            in: sortedRoutineEvents,
-            routine: routine
+            in: sortedItems,
+            weekday: weekday,
+            todaystamp: todayService.todaystamp
         )
     }
 
-    private func moveEvent(from: Int, to: Int) {
-        modelContext.moveRoutineEvent(
+    private func createLowerItem(scrollProxy: ScrollViewProxy) {
+        createItem(at: sortedItems.count)
+        scrollProxy.scrollToBottomOfList()
+    }
+
+    private func moveItem(from: Int, to: Int) {
+        modelContext.moveRoutineEventItem(
             from: from,
             to: to,
-            sortedRoutineEvents: sortedRoutineEvents,
-            routine: routine
-        )
-        plannerService.invalidateRoutines()
-    }
-
-    private func deleteEvent(_ routineEventContext: RoutineEventContext) {
-        _ = modelContext.deleteRoutineEventContext(
-            routineEventContext,
-            todayStartOfDay: todayService.todayStartOfDay,
-            ekEventStore: calendarService.ekEventStore
+            sortedItems: sortedItems
         )
     }
 
-    private func handleEventChange(event: RoutineEventContext) {
-        if !invalidatedEventIds.contains(event.stableId) {
-            event.version += 0.1
-
-            // Mark routines for refresh in the planners.
-            plannerService.invalidateRoutines()
-            invalidatedEventIds.insert(event.stableId)
-        }
-
-        modelContext.handleRoutineEventContextTitleChange(event)
+    private func handleItemChange(_ item: RoutineEventItem) {
+        modelContext.handleRoutineEventItemChange(item)
     }
 
-    private func handleToolbarTap(icon _: String) {
-        if let event = routineEngine.activeEditor?.item {
-            openEvent(event)
+    private func openFocusedItem(_: String) {
+        if let focusedItem = listEngine.activeEditor?.item {
+            openItem(focusedItem)
         }
     }
 
-    private func eventToggleConfig(_ event: RoutineEventContext)
-        -> ToggleConfig?
-    {
+    private func openItem(_ item: RoutineEventItem) {
+        listEngine.openSheet(for: item) {
+            routineEventSheetContext = RoutineEventSheetContext(
+                series: item.series
+            )
+        }
+    }
+
+    private func openRoutine(for weekday: Weekday) {
+        routineCoverContext = weekday
+    }
+
+    private func itemToggleConfig(_ item: RoutineEventItem) -> ToggleConfig? {
         ToggleConfig(
             pendingIconConfig: IconConfig(
                 name: "minus.circle",
@@ -260,54 +243,35 @@ struct RoutineRootView: View {
             ),
             completedIconConfig: IconConfig(name: ""),
             confirmation: removeRoutineEventFromWeekdayConfig(
-                routineEventContext: event,
-                weekday: weekday,
+                item: item,
                 remove: {
-                    removeEventFromWeekday(event)
+                    removeItemFromWeekday(item)
                 },
                 delete: {
-                    deleteEventEverywhere(event)
+                    endItemEverywhere(item)
                 }
             ),
             onClick: {
-                if routineEngine.isFocused {
-                    routineEngine.blur()
+                if listEngine.isFocused {
+                    listEngine.blur()
                 }
             }
         )
     }
 
-    private func createLowerEvent(scrollProxy: ScrollViewProxy) {
-        createEvent(at: sortedRoutineEventContexts.count)
-        scrollProxy.scrollToBottomOfList()
-    }
-
-    private func openRoutine(for weekday: Weekday) {
-        routineCoverContext = weekday
-    }
-
-    private func openEvent(_ event: RoutineEventContext) {
-        routineEngine.openSheet(for: event) {
-            routineEventSheetContext = RoutineEventSheetContext(
-                routineEvent: event
-            )
-        }
-    }
-
-    private func removeEventFromWeekday(_ event: RoutineEventContext) {
-        modelContext.removeRoutineEventContextsFromRoutine(
-            routineEventContexts: [event],
-            routine: routine,
+    /// Note: Also called when an item's title is cleared while editing.
+    private func removeItemFromWeekday(_ item: RoutineEventItem) {
+        modelContext.removeRoutineEventSeries(
+            [item.series],
+            from: weekday,
             todayStartOfDay: todayService.todayStartOfDay,
             ekEventStore: calendarService.ekEventStore
         )
     }
 
-    private func deleteEventEverywhere(
-        _ routineEventContext: RoutineEventContext
-    ) {
-        _ = modelContext.deleteRoutineEventContext(
-            routineEventContext,
+    private func endItemEverywhere(_ item: RoutineEventItem) {
+        modelContext.endRoutineEventSeries(
+            [item.series],
             todayStartOfDay: todayService.todayStartOfDay,
             ekEventStore: calendarService.ekEventStore
         )

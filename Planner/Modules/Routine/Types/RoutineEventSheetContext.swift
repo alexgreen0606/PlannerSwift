@@ -8,9 +8,10 @@
 import Foundation
 
 struct RoutineEventSheetContext: Identifiable {
-    var routineEvent: RoutineEventContext
+    let series: RoutineEventSeries
 
-    var id: String {
-        routineEvent.transitionId
+    /// Matches the row's transition source (`RoutineEventItem.id`).
+    var id: UUID {
+        series.stableId
     }
 }

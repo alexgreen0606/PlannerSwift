@@ -17,7 +17,14 @@ struct RoutineSectionView: View {
 
     @EnvironmentObject private var todayService: TodayService
 
-    @Query private var routineEvents: [RoutineEvent]
+    /// Note: Filtered to today's versions in memory.
+    @Query private var routineEventVersions: [RoutineEventVersion]
+
+    private var todayVersions: [RoutineEventVersion] {
+        routineEventVersions.filter {
+            $0.series != nil && $0.isActive(on: todayService.todaystamp)
+        }
+    }
 
     // MARK: - Body
 
@@ -49,8 +56,8 @@ struct RoutineSectionView: View {
 
     @ViewBuilder
     private func routinePreview(for weekday: Weekday) -> some View {
-        let eventCount = routineEvents.count {
-            $0.routine?.weekdayRawValue == weekday.rawValue
+        let eventCount = todayVersions.count {
+            $0.includes(weekday)
         }
 
         VStack(spacing: 0) {

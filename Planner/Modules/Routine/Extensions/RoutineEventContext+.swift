@@ -50,14 +50,4 @@ extension RoutineEventContext {
 
         return dateInRegion.date
     }
-
-    // MARK: - Synchronization
-
-    func syncWithDraftRoutineEvent(
-        _ draft: DraftRoutineEvent
-    ) {
-        title = draft.title.trimmed
-        notes = draft.notes.trimmed
-        time = draft.hasTime ? draft.date : nil
-    }
 }

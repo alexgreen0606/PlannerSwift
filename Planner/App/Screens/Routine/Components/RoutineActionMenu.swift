@@ -9,10 +9,8 @@ import SwiftData
 import SwiftUI
 
 struct RoutineActionMenuView: View {
-    let routine: Routine
-    let routineEvents: [RoutineEventContext]
+    let sortedItems: [RoutineEventItem]
     let weekday: Weekday
-    let settings: Settings
 
     @Environment(\.modelContext) private var modelContext
     @EnvironmentObject private var calendarService: CalendarService
@@ -28,9 +26,9 @@ struct RoutineActionMenuView: View {
 
     var body: some View {
         Menu("", systemImage: "ellipsis") {
-            SelectItemsButtonView_old<RoutineEventContext>(
+            SelectItemsButtonView<RoutineEventItem>(
                 itemsLabel: "Events",
-                hasVisibleItem: !routineEvents.isEmpty
+                hasVisibleItem: !sortedItems.isEmpty
             )
 
             deleteActionMenu
@@ -63,17 +61,17 @@ struct RoutineActionMenuView: View {
         } label: {
             Text("Delete Routine")
         }
-        .disabled(routineEvents.isEmpty)
+        .disabled(sortedItems.isEmpty)
     }
 
     // MARK: - Functions
 
     private func deleteRoutine() {
-        modelContext.removeRoutineEventContextsFromRoutine(
-            routineEventContexts: routineEvents,
-            routine: routine,
+        modelContext.removeRoutineEventSeries(
+            sortedItems.map(\.series),
+            from: weekday,
             todayStartOfDay: todayService.todayStartOfDay,
-            ekEventStore: calendarService.ekEventStore,
+            ekEventStore: calendarService.ekEventStore
         )
     }
 }

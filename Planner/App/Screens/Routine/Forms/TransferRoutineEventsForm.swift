@@ -11,33 +11,28 @@ import SwiftDate
 import SwiftUI
 
 struct TransferRoutineEventsFormView: View {
-    private let sourceDayOfWeek: Weekday
-    private let sourceSortedRoutineEvents: [RoutineEvent]
-    private let settings: Settings
+    private let sourceWeekday: Weekday
+    private let sourceSortedItems: [RoutineEventItem]
     private let openRoutine: (Weekday) -> Void
 
     init(
-        sourceDayOfWeek: Weekday,
-        sourceSortedRoutineEvents: [RoutineEvent],
-        settings: Settings,
+        sourceWeekday: Weekday,
+        sourceSortedItems: [RoutineEventItem],
         openRoutine: @escaping (Weekday) -> Void
     ) {
-        self.sourceDayOfWeek = sourceDayOfWeek
-        self.sourceSortedRoutineEvents = sourceSortedRoutineEvents
-        self.settings = settings
+        self.sourceWeekday = sourceWeekday
+        self.sourceSortedItems = sourceSortedItems
         self.openRoutine = openRoutine
 
-        _destinationWeekdays = State(initialValue: [sourceDayOfWeek])
+        _destinationWeekdays = State(initialValue: [sourceWeekday])
     }
 
     @Environment(\.showToast) private var showToast
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
-    @EnvironmentObject private var plannerService: PlannerService
     @EnvironmentObject private var calendarService: CalendarService
     @EnvironmentObject private var todayService: TodayService
-    @EnvironmentObject private var routineEngine:
-        ListEngine_old<RoutineEventContext>
+    @EnvironmentObject private var listEngine: ListEngine<RoutineEventItem>
 
     @State private var destinationWeekdays: Set<Weekday> = []
 
@@ -70,12 +65,10 @@ struct TransferRoutineEventsFormView: View {
     // MARK: - Functions
 
     private func handleTransfer() {
-        plannerService.invalidateRoutines()
-
-        modelContext.bulkUpdateRoutineEventWeekdays(
-            routineEngine.selectedItems,
+        modelContext.setRoutineEventSeriesWeekdays(
+            listEngine.selectedItems.map(\.series),
             to: destinationWeekdays,
-            sourceSortedRoutineEvents: sourceSortedRoutineEvents,
+            sourceSortedItems: sourceSortedItems,
             todayStartOfDay: todayService.todayStartOfDay,
             ekEventStore: calendarService.ekEventStore
         )
@@ -83,9 +76,9 @@ struct TransferRoutineEventsFormView: View {
         dismiss()
 
         DispatchQueue.main.async {
-            let eventCount = routineEngine.selectedItems.count
+            let eventCount = listEngine.selectedItems.count
 
-            routineEngine.toggleSelectMode()
+            listEngine.toggleSelectMode()
 
             DispatchQueue.main.async {
                 showNotification(eventCount: eventCount)
@@ -94,7 +87,7 @@ struct TransferRoutineEventsFormView: View {
     }
 
     private func showNotification(eventCount: Int) {
-        guard !destinationWeekdays.contains(sourceDayOfWeek) else {
+        guard !destinationWeekdays.contains(sourceWeekday) else {
             return
         }
 
@@ -106,13 +99,11 @@ struct TransferRoutineEventsFormView: View {
         var action: (() -> Void)?
 
         if destinationWeekdays.count == 1 {
-            if let destinationDay = destinationWeekdays.first?.rawValue
-                .capitalized
-            {
-                subtitle = "\(destinationDay)s"
+            if let destinationWeekday = destinationWeekdays.first {
+                subtitle = "\(destinationWeekday.label)s"
 
                 action = {
-                    openRoutine(destinationWeekdays.first!)
+                    openRoutine(destinationWeekday)
                 }
             }
         } else {

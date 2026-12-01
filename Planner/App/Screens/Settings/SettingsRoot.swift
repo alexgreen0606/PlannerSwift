@@ -24,6 +24,7 @@ struct SettingsRootView: View {
     @Environment(\.colorScheme) private var systemColorScheme
     @EnvironmentObject private var calendarService: CalendarService
     @EnvironmentObject private var plannerService: PlannerService
+    @EnvironmentObject private var todayService: TodayService
 
     @State private var weatherAttribution: WeatherAttribution?
 
@@ -226,11 +227,13 @@ struct SettingsRootView: View {
             item: $routineCoverContext,
             onDismiss: plannerService.syncVisiblePlanners
         ) { weekday in
-            RoutineContextLoaderView(weekday: weekday) { context in
+            RoutineEventItemsLoaderView(
+                weekday: weekday,
+                todaystamp: todayService.todaystamp
+            ) { sortedItems in
                 RoutineRootView(
                     routineCoverContext: $routineCoverContext,
-                    routine: context.routine,
-                    sortedRoutineEvents: context.sortedRoutineEvents,
+                    sortedItems: sortedItems,
                     weekday: weekday,
                     settings: settings
                 )

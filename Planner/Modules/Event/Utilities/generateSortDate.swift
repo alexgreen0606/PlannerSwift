@@ -80,24 +80,22 @@ func generatePlannerEventSortDate(
     )
 }
 
-// MARK: Routine Event Caller
+// MARK: Routine Event Item Caller
 @MainActor
-func generateRoutineEventSortDate(
+func generateRoutineEventItemSortDate(
     at index: Int,
-    /// May or may not contain the event being placed.
-    in sortedRoutineEvents: [RoutineEvent],
-    startOfDay: DateInRegion,
-    routine: Routine
+    /// May or may not contain the item being placed.
+    in sortedItems: [RoutineEventItem]
 ) -> Date {
     generateSortDate(
         at: index,
-        in: sortedRoutineEvents,
-        startOfDay: startOfDay,
+        in: sortedItems,
+        startOfDay: RoutineData.BASE_START_OF_DAY,
         getSortDate: {
             $0.sortDate
         },
-        setSortDate: { event, sortDate in
-            event.sortDate = sortDate
+        setSortDate: { item, sortDate in
+            item.placement?.sortDate = sortDate
         }
     )
 }
