@@ -393,7 +393,6 @@ struct PlannerEventFormView: View {
             with: draftPlannerEvent,
             destinationDatestamp: dateInRegion.datestamp,
             sourcePlanner: planner,
-            timeZone: region.timeZone,
             todayService: todayService,
             settings: settings
         )

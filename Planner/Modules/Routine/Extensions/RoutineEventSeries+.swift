@@ -50,15 +50,6 @@ extension RoutineEventSeries {
         version(on: datestamp)?.includes(weekday) ?? false
     }
 
-    /// True when the series generates an occurrence on the given day.
-    func occurs(on datestamp: String) -> Bool {
-        guard let weekday = Weekday.forDatestamp(datestamp) else {
-            return false
-        }
-
-        return appears(on: weekday, on: datestamp)
-    }
-
     /// The planner state of the occurrence the series generated on the given day.
     func plannerState(
         on originDatestamp: String

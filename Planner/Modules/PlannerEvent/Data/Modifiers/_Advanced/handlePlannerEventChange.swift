@@ -36,12 +36,6 @@ extension ModelContext {
             plannerEvent.time = time
         }
 
-        // MARK: Update the event's routine variance.
-        plannerEvent.updateRoutineVariance(
-            in: startOfDay.region.timeZone,
-            settings: settings
-        )
-
         // MARK: Place the event in its planner if it moved due to flagging.
 
         let datestamps = ensureValidPlannerEventPosition(

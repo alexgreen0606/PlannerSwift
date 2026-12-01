@@ -255,7 +255,7 @@ final class CalendarMonthEkEventLoader: ObservableObject {
         reload()
 
         calendarService.ekEventChangesPublisher
-            .debounce(for: .milliseconds(350), scheduler: RunLoop.main)
+            .debounce(for: .milliseconds(100), scheduler: RunLoop.main)
             .sink { [weak self] in
                 self?.reload()
             }

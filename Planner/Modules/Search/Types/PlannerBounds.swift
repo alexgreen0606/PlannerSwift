@@ -16,26 +16,9 @@ struct PlannerBounds {
         maxStartOfDay.dateByAdding(1, .day).date
     }
 
-    func containsDate(_ date: Date) -> Bool {
-        date >= minStartOfDay.date
-            && date < endOfBounds
-    }
-
     func containsDatestamp(_ datestamp: String) -> Bool {
         datestamp >= minStartOfDay.datestamp
             && datestamp <= maxStartOfDay.datestamp
     }
 
-    func containsDateRange(startDate: Date, endDate: Date) -> Bool {
-        startDate < endOfBounds
-            && endDate > minStartOfDay.date
-    }
-
-    func containsDatestampRange(
-        startDatestamp: String,
-        endDatestamp: String
-    ) -> Bool {
-        startDatestamp <= maxStartOfDay.datestamp
-            && endDatestamp >= minStartOfDay.datestamp
-    }
 }

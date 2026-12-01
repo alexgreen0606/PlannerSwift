@@ -5,6 +5,10 @@
 //  Created by Alex Green on 4/15/26.
 //
 
+// Kept for reference only (to verify the routine migration covers it). Not compiled:
+// helpers it calls have been deleted.
+#if false
+
 import EventKit
 import SwiftData
 import SwiftDate
@@ -220,3 +224,5 @@ extension ModelContext {
         }
     }
 }
+
+#endif

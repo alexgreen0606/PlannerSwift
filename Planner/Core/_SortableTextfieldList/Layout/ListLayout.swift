@@ -14,7 +14,6 @@ enum ListLayout {
     // MARK: Keyboard Toolbar
 
     static let TOOLBAR_HEIGHT: CGFloat = 44
-    static let TOOLBAR_BOTTOM_SPACING: CGFloat = 8
 
     // MARK: Row
 

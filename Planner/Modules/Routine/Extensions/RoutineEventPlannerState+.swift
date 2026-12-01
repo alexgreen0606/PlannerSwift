@@ -44,39 +44,6 @@ extension RoutineEventPlannerState {
         return (datestamp ?? originDatestamp) < todayStartOfDay.datestamp
     }
 
-    // MARK: - Resolved Content
-
-    func resolvedTitle(from version: RoutineEventVersion) -> String {
-        isCustomized ? title : version.title
-    }
-
-    func resolvedNotes(from version: RoutineEventVersion) -> String {
-        isCustomized ? notes : version.notes
-    }
-
-    func resolvedTime(
-        from version: RoutineEventVersion,
-        originStartOfDay: DateInRegion
-    ) -> Date? {
-        isCustomized ? time : version.date(on: originStartOfDay)
-    }
-
-    /// The day of an untimed occurrence. Nil when the occurrence is timed.
-    func resolvedDatestamp(
-        from version: RoutineEventVersion,
-        originStartOfDay: DateInRegion
-    ) -> String? {
-        guard
-            resolvedTime(from: version, originStartOfDay: originStartOfDay)
-                == nil
-        else {
-            return nil
-        }
-
-        return isCustomized
-            ? (datestamp ?? originDatestamp) : originDatestamp
-    }
-
     // MARK: - Customization
 
     /// Copies the series content into the state so the occurrence stops syncing with its series.

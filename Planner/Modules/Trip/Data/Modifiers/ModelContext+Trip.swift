@@ -11,27 +11,6 @@ import SwiftData
 extension ModelContext {
     // MARK: - READ
 
-    func getSortedTrips(onOrBefore datestamp: String)
-        -> [Trip]
-    {
-        do {
-            return try fetch(
-                FetchDescriptor<Trip>(
-                    predicate: Trip.trips(onOrBefore: datestamp),
-                    sortBy: [
-                        SortDescriptor(\Trip.firstDatestamp)
-                    ]
-                )
-            )
-        } catch {
-            assertionFailure(
-                "ERROR ModelContext+Trip getSortedTrips: \(error)"
-            )
-        }
-
-        return []
-    }
-
     func getTrips(matching ids: Set<PersistentIdentifier>) -> [Trip] {
         do {
             return try fetch(

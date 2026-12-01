@@ -35,48 +35,6 @@ extension ModelContext {
         return []
     }
 
-    func getPlannerEvents(on startOfDay: DateInRegion)
-        -> [PlannerEvent]
-    {
-        do {
-            return try fetch(
-                FetchDescriptor<PlannerEvent>(
-                    predicate: PlannerEvent.plannerEvents(on: startOfDay)
-                )
-            )
-        } catch {
-            assertionFailure(
-                "ERROR ModelContext+PlannerEvent getPlannerEvents: \(error)"
-            )
-        }
-
-        return []
-    }
-
-    func getCalendarRecords(
-        for calendarItemExternalIdentifiers: Set<String>,
-        onOrAfter: Date
-    )
-        -> [PlannerEvent]
-    {
-        do {
-            return try fetch(
-                FetchDescriptor<PlannerEvent>(
-                    predicate: PlannerEvent.calendarRecords(
-                        for: calendarItemExternalIdentifiers,
-                        onOrAfter: onOrAfter
-                    )
-                )
-            )
-        } catch {
-            assertionFailure(
-                "ERROR ModelContext+PlannerEvent getCalendarRecords calendarItemExternalIdentifier: \(error)"
-            )
-        }
-
-        return []
-    }
-
     // MARK: - UPDATE
 
     /// Ensures that moved events end up at the top of their new planner day.
@@ -162,16 +120,4 @@ extension ModelContext {
 
     // MARK: - DELETE
 
-    @MainActor
-    func deleteCalendarRecords(
-        externalIds: Set<String>,
-        onOrAfter: Date
-    ) {
-        safeBulkDelete(
-            getCalendarRecords(
-                for: externalIds,
-                onOrAfter: onOrAfter
-            )
-        )
-    }
 }

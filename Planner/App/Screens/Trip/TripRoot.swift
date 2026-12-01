@@ -113,20 +113,4 @@ struct TripRootView: View {
             }
         }
     }
-
-    // MARK: - Function
-
-    private func scrollToExpandedTrip(
-        id: PersistentIdentifier,
-        scrollProxy: ScrollViewProxy
-    ) {
-        DispatchQueue.main.async {
-            withAnimation {
-                scrollProxy.scrollTo(
-                    tripRenderId(tripId: id, isExpanded: true),
-                    anchor: .top
-                )
-            }
-        }
-    }
 }

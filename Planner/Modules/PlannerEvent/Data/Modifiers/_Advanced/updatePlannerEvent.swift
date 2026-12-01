@@ -15,7 +15,6 @@ extension ModelContext {
         with draftPlannerEvent: DraftPlannerEvent,
         destinationDatestamp: String,
         sourcePlanner: Planner?,
-        timeZone: TimeZone,
         todayService: TodayService,
         settings: Settings,
     ) -> /// The datestamps the event is now in.
@@ -55,12 +54,6 @@ extension ModelContext {
             for: event,
             sourceDatestamp: sourcePlanner?.datestamp,
             todayStartOfDay: todayService.todayStartOfDay,
-            settings: settings
-        )
-
-        // MARK: Update routine event variance.
-        event.updateRoutineVariance(
-            in: timeZone,
             settings: settings
         )
 

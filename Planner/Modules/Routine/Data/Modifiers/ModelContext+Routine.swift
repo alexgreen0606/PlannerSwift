@@ -5,15 +5,10 @@
 //  Created by Alex Green on 4/5/26.
 //
 
-import EventKit
 import SwiftData
 import SwiftDate
 
 extension ModelContext {
-    static let baseRoutineDate =
-        DateInRegion("2000-06-06", region: .UTC)?
-        .dateAtStartOf(.day)
-
     // MARK: - ENSURE / DEDUPLICATION
 
     @MainActor
@@ -94,37 +89,6 @@ extension ModelContext {
     // MARK: - READ
 
     @MainActor
-    func getSortedRoutineEvents(
-        for routine: Routine,
-        excluding: Set<UUID> = [],
-        reversed: Bool = false
-    ) -> [RoutineEvent] {
-        do {
-            return try fetch(
-                FetchDescriptor<RoutineEvent>(
-                    predicate:
-                        RoutineEvent.routineEvents(
-                            for: routine,
-                            excluding: excluding
-                        ),
-                    sortBy: [
-                        SortDescriptor(
-                            \RoutineEvent.sortDate,
-                            order: reversed ? .reverse : .forward
-                        )
-                    ]
-                )
-            )
-        } catch {
-            assertionFailure(
-                "ERROR ModelContext+Routine getSortedRoutineEvents: \(error)"
-            )
-        }
-
-        return []
-    }
-
-    @MainActor
     func getRoutine(
         for weekdayRawValue: String
     ) -> Routine? {
@@ -145,22 +109,4 @@ extension ModelContext {
         return nil
     }
 
-    @MainActor
-    func deleteCalendarEvents(
-        externalIds: Set<String>,
-        onOrAfter: DateInRegion,
-        ekEventStore: EKEventStore
-    ) {
-        let deletedIds = ekEventStore.attemptDeleteEvents(
-            externalIdentifiers: externalIds,
-            onOrAfter: onOrAfter.date
-        )
-
-        if !deletedIds.isEmpty {
-            deleteCalendarRecords(
-                externalIds: deletedIds,
-                onOrAfter: onOrAfter.date
-            )
-        }
-    }
 }
