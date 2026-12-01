@@ -20,7 +20,7 @@ struct SelectedFolderItemActionsView: ToolbarContent {
     @State private var showDeleteConfirmation = false
 
     private var deleteConfirmation: ConfirmationConfig {
-        bulkDeleteChecklistItemsConfig(
+        ConfirmationConfig.bulkDeleteChecklistItems(
             items: listEngine.selectedItems,
             delete: deleteSelectedItems
         )

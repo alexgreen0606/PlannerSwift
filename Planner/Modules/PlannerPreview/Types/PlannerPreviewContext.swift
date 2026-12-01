@@ -84,8 +84,6 @@ struct PlannerPreviewContext {
 
         var timedUniqueEvents: [PlannerItem] = []
         var untimedUniqueEvents: [PlannerItem] = []
-        var timedRoutineRecords: [PlannerItem] = []
-        var untimedRoutineRecords: [PlannerItem] = []
 
         for event in items.sortedPlannerEvents {
             if let activeQuery {
@@ -97,18 +95,34 @@ struct PlannerPreviewContext {
             }
 
             let item = PlannerItem(plannerEvent: event)
-            let isTimed = event.time != nil
-            let isRoutineRecord = event.routineEventRecordContext != nil
 
-            switch (isTimed, isRoutineRecord) {
-            case (true, false):
+            if event.time != nil {
                 timedUniqueEvents.append(item)
-            case (false, false):
+            } else {
                 untimedUniqueEvents.append(item)
-            case (true, true):
-                timedRoutineRecords.append(item)
-            case (false, true):
-                untimedRoutineRecords.append(item)
+            }
+        }
+
+        // MARK: Filter and Bucket Routine Events
+
+        var timedRoutineEvents: [PlannerItem] = []
+        var untimedRoutineEvents: [PlannerItem] = []
+
+        for item in items.sortedRoutineEventItems {
+            guard let occurrence = item.routineEventOccurrence else { continue }
+
+            if let activeQuery {
+                guard occurrence.searchQueryScore(activeQuery) != nil else {
+                    continue
+                }
+            } else {
+                guard !occurrence.isCompleted else { continue }
+            }
+
+            if occurrence.time != nil {
+                timedRoutineEvents.append(item)
+            } else {
+                untimedRoutineEvents.append(item)
             }
         }
 
@@ -136,8 +150,8 @@ struct PlannerPreviewContext {
             take(calendarEvents)
             + take(timedUniqueEvents)
             + take(untimedUniqueEvents)
-            + take(timedRoutineRecords)
-            + take(untimedRoutineRecords)
+            + take(timedRoutineEvents)
+            + take(untimedRoutineEvents)
 
         // MARK: Sort List Preview
 
@@ -154,10 +168,10 @@ struct PlannerPreviewContext {
 
         timedItems.sort {
             $0.time == $1.time
-                ? $0.item.sortDate < $1.item.sortDate
+                ? PlannerPreviewItems.isOrderedBefore($0.item, $1.item)
                 : $0.time < $1.time
         }
-        untimedItems.sort { $0.sortDate < $1.sortDate }
+        untimedItems.sort(by: PlannerPreviewItems.isOrderedBefore)
 
         // MARK: Count Items
 
@@ -168,8 +182,8 @@ struct PlannerPreviewContext {
             + calendarEvents.count
             + timedUniqueEvents.count
             + untimedUniqueEvents.count
-            + timedRoutineRecords.count
-            + untimedRoutineRecords.count
+            + timedRoutineEvents.count
+            + untimedRoutineEvents.count
 
         let previewItemCount =
             tripSlotSize

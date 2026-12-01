@@ -43,7 +43,7 @@ struct TripChipView: View {
                     TripProgressBarView(
                         trip: trip,
                         day: dayOfTrip,
-                        color: plannerEngine.dimWhenSelecting
+                        progressColor: plannerEngine.dimWhenSelecting
                     )
 
                     Text(

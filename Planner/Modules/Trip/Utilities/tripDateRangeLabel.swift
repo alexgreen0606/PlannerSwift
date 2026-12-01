@@ -44,7 +44,7 @@ func tripDateRangeLabel(
     return "\(startLabel) - \(endLabel)"
 }
 
-// MARK: - Helper Functions
+// MARK: - Helpers
 
 private func format(
     _ datestamp: String,

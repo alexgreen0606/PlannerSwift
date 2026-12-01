@@ -52,7 +52,7 @@ struct TemperatureView: View {
         }
     }
 
-    // MARK: - View Builder
+    // MARK: - View Builders
 
     private func value(_ text: String, size: CGFloat) -> some View {
         Text(text)

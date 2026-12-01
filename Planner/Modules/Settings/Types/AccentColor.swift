@@ -20,10 +20,6 @@ enum AccentColor: String, Codable, CaseIterable {
 
     static let title = "Accent Color"
 
-    var label: String {
-        rawValue.capitalized
-    }
-
     var swiftUiColor: Color {
         switch self {
         case .red: return .red

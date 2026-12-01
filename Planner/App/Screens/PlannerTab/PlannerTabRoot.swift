@@ -17,7 +17,6 @@ struct PlannerTabRootView: View {
     @EnvironmentObject private var calendarService: CalendarService
     @EnvironmentObject private var locationService: LocationService
     @EnvironmentObject private var plannerService: PlannerService
-    @EnvironmentObject private var todayService: TodayService
 
     @State private var navigationPath = NavigationPath()
 
@@ -28,12 +27,11 @@ struct PlannerTabRootView: View {
     var body: some View {
         NavigationStack(path: $navigationPath) {
             PlannerSearchWrapperView(
-                isSearchFocused: $isSearchFocused,
-                settings: settings
+                isSearchFocused: $isSearchFocused
             ) {
                 content
                     .toolbar {
-                        PlannerSearchToolbarContent(
+                        PlannerSearchToolbarView(
                             isSearchFocused: $isSearchFocused,
                             settings: settings
                         )
@@ -109,4 +107,33 @@ struct PlannerTabRootView: View {
         plannerService.refresh()
         plannerService.loadPlannerList()
     }
+}
+
+// MARK: - Tab Mode
+
+/// Which view the Planner tab is showing.
+private enum PlannerTabMode: String {
+    case list
+    case calendar
+
+    var toggled: PlannerTabMode {
+        switch self {
+        case .list: .calendar
+        case .calendar: .list
+        }
+    }
+
+    /// The toggle shows the view it switches to.
+    var toggleSystemImageName: String {
+        switch self {
+        case .list: "calendar"
+        case .calendar: "text.line.magnify"
+        }
+    }
+}
+
+// MARK: - Page ID
+
+private enum PlannerTabPageId: Hashable {
+    case settings
 }

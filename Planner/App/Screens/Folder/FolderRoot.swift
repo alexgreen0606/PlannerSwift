@@ -13,7 +13,6 @@ struct FolderRootView: View {
     private let sortedItems: [ChecklistItem]
     private let rootFolder: ChecklistItem
     private let namespace: Namespace.ID
-    private let settings: Settings
     private let openItem: (ChecklistItem, ChecklistItem) -> Void
 
     init(
@@ -28,7 +27,6 @@ struct FolderRootView: View {
         self.sortedItems = sortedItems
         self.rootFolder = rootFolder
         self.namespace = namespace
-        self.settings = settings
         self.openItem = openItem
 
         self._itemSelectEngine = StateObject(

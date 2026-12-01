@@ -57,7 +57,7 @@ struct ActionButtonView: View {
         }
     }
 
-    // MARK: - View Builder
+    // MARK: - View Builders
 
     @ViewBuilder
     private var adornment: some View {

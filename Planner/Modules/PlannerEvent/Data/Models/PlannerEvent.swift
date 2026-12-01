@@ -8,7 +8,6 @@
 import EventKit
 import Foundation
 import SwiftData
-import SwiftDate
 
 @Model
 final class PlannerEvent {
@@ -29,52 +28,32 @@ final class PlannerEvent {
     /// No relation to the event's time.
     var sortDate: Date = Date.now
 
-    // MARK: Parent
-    var routineEventRecordContext: RoutineEventRecordContext?
-
     // MARK: Sibling
     var location: Location?
-
-    // MARK: Deprecated
-    // MARK: Child
-    @Relationship(
-        deleteRule: .cascade,
-        inverse: \EKEventContext.plannerEvent
-    )
-    var eKEventContext: EKEventContext?
-
-    // MARK: Routine Event
-    init(
-        routineEvent: RoutineEvent,
-        planner: Planner,
-        startOfDay: DateInRegion,
-        sortDate: Date
-    ) {
-        guard let routineEventContext = routineEvent.routineEventContext else {
-            return
-        }
-
-        title = routineEventContext.title
-
-        if let time = routineEventContext.date(on: startOfDay) {
-            self.time = time
-        } else {
-            datestamp = startOfDay.datestamp
-        }
-
-        self.sortDate = sortDate
-
-        // Note: This initializer automatically attaches the RoutineEventRecordContext to the PlannerEvent.
-        _ = RoutineEventRecordContext(
-            routineEvent: routineEvent,
-            planner: planner,
-            plannerEvent: self
-        )
-    }
 
     // MARK: Untimed Event
     init(datestamp: String, sortDate: Date) {
         self.datestamp = datestamp
         self.sortDate = sortDate
     }
+
+    // MARK: - Legacy
+
+    // Old approaches. Never read or write these in new code. They stay in the schema so existing CloudKit
+    // records still load and the legacy migrations can convert them.
+    //
+    // - `routineEventRecordContext`: the per-weekday `Routine` copy approach, replaced by
+    //   `RoutineEventSeries`. Remove along with `_Deprecated/Routine_Original/`.
+    // - `eKEventContext`: calendar events stored as planner events, replaced by `EkEventPlannerState`.
+    //   Remove along with `_Deprecated/ListItem_Original/EKEventContext.swift`.
+
+    // MARK: Parent
+    var routineEventRecordContext: RoutineEventRecordContext?
+
+    // MARK: Child
+    @Relationship(
+        deleteRule: .cascade,
+        inverse: \EKEventContext.plannerEvent
+    )
+    var eKEventContext: EKEventContext?
 }

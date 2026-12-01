@@ -15,6 +15,8 @@ struct DateIconView: View {
     let detailColor: Color
     let detailOffset: CGFloat
 
+    // MARK: - Body
+
     var body: some View {
         ZStack(alignment: .top) {
             Icon(iconConfig)

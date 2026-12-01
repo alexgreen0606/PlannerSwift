@@ -1,5 +1,5 @@
 //
-//  PlannerApp.swift
+//  1_PlannerApp.swift
 //  Planner
 //
 //  Created by Alex Green on 12/1/25.
@@ -65,7 +65,7 @@ struct PlannerApp: App {
 
     var body: some Scene {
         WindowGroup {
-            DataLoaderView()
+            SettingsLoaderView()
                 .preferredColorScheme(appColorScheme.colorScheme)
                 .environmentObject(locationService)
                 .environmentObject(locationSearchService)

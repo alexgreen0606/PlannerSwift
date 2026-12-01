@@ -11,12 +11,8 @@ import SwiftUI
 struct UpcomingTripsView: View {
     @Binding var tripSheetContext: TripSheetContext?
     let tripsContext: TripsContext
-    let scrollProxy: ScrollViewProxy
     let settings: Settings
     let namespace: Namespace.ID
-
-    @EnvironmentObject private var plannerService: PlannerService
-    @EnvironmentObject private var todayService: TodayService
 
     // MARK: - Body
 

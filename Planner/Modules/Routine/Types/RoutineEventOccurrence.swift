@@ -22,7 +22,11 @@ struct RoutineEventOccurrence {
     /// The start of the origin day. Places the version's wall-clock time.
     let originStartOfDay: DateInRegion
 
-    /// Nil until the occurrence is first placed in a planner.
+    /// The planner state captured when the occurrence was loaded. Nil until the occurrence is first
+    /// placed in a planner.
+    ///
+    /// Note: May be stale (ex: the state was created after the occurrence was loaded). Read
+    /// `currentState` instead.
     let state: RoutineEventPlannerState?
 }
 
@@ -31,6 +35,12 @@ struct RoutineEventOccurrence {
 extension RoutineEventOccurrence {
     var version: RoutineEventVersion? {
         series.version(on: originDatestamp)
+    }
+
+    /// The occurrence's planner state, if one exists. Falls back to the state stored on the series
+    /// when the captured `state` is stale, so reads always match what `ensureState()` writes to.
+    var currentState: RoutineEventPlannerState? {
+        state ?? series.plannerState(on: originDatestamp)
     }
 
     /// The series' position within its origin day's weekday routine.
@@ -47,7 +57,7 @@ extension RoutineEventOccurrence {
     ///
     /// Matches the legacy routine sync: completed, customized, and past occurrences keep their position.
     func needsRoutinePlacement(todaystamp: String) -> Bool {
-        guard let state else { return true }
+        guard let state = currentState else { return true }
 
         return !state.isCompleted
             && !state.isCustomized
@@ -56,7 +66,7 @@ extension RoutineEventOccurrence {
     }
 
     private var customizedState: RoutineEventPlannerState? {
-        guard let state, state.isCustomized else { return nil }
+        guard let state = currentState, state.isCustomized else { return nil }
         return state
     }
 
@@ -92,15 +102,15 @@ extension RoutineEventOccurrence {
     // MARK: Planner State
 
     var sortDate: Date {
-        state?.sortDate ?? Self.unplacedSortDate(on: originStartOfDay)
+        currentState?.sortDate ?? Self.unplacedSortDate(on: originStartOfDay)
     }
 
     var isCompleted: Bool {
-        state?.isCompleted ?? false
+        currentState?.isCompleted ?? false
     }
 
     var isFlagged: Bool {
-        state?.isFlagged ?? false
+        currentState?.isFlagged ?? false
     }
 
     /// Sorts an occurrence that hasn't been placed yet to the bottom of its planner.
@@ -117,13 +127,9 @@ extension RoutineEventOccurrence {
         /// Used only when a new state must be created.
         sortDate: Date? = nil
     ) -> RoutineEventPlannerState {
-        if let state {
-            return state
-        }
-
-        // Note: The item's state may be stale (ex: created by another loader of this planner).
-        if let stored = series.plannerState(on: originDatestamp) {
-            return stored
+        // Note: The captured state may be stale (ex: created by another loader of this planner).
+        if let currentState {
+            return currentState
         }
 
         let newState = RoutineEventPlannerState(
@@ -136,6 +142,26 @@ extension RoutineEventOccurrence {
         series.modelContext?.insert(newState)
 
         return newState
+    }
+
+    /// Makes an edited occurrence follow its series again when its edits now match the series
+    /// (ex: a time added to an untimed routine event was removed). Completed occurrences stay
+    /// frozen, and moved occurrences stay on their new day.
+    ///
+    /// Note: Keeps position and flag state.
+    @MainActor
+    func revertToRoutineIfUnchanged() {
+        guard let state = currentState,
+            state.isCustomized,
+            !state.isCompleted,
+            let version,
+            state.customizedContentMatches(
+                version,
+                originStartOfDay: originStartOfDay
+            )
+        else { return }
+
+        state.revertToRoutine()
     }
 
     /// Returns the occurrence's planner state with its own copy of the series content,

@@ -17,7 +17,7 @@ struct SelectedItemActionsView: View {
     @EnvironmentObject private var listEngine: ListEngine<ChecklistItem>
 
     private var deleteConfirmation: ConfirmationConfig {
-        bulkDeleteChecklistItemsConfig(
+        ConfirmationConfig.bulkDeleteChecklistItems(
             items: listEngine.selectedItems,
             delete: deleteSelectedItems
         )

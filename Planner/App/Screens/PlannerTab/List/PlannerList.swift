@@ -102,7 +102,7 @@ struct PlannerListView: View {
         }
     }
 
-    // MARK: - View Helpers
+    // MARK: - View Builders
 
     @ViewBuilder
     private var noResultsLabelView: some View {

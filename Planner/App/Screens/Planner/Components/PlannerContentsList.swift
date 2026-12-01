@@ -68,8 +68,6 @@ struct PlannerContentsListView: View {
         PlannerChipSpreadView(
             showLocationSheet: $showLocationSheet,
             planner: planner,
-            startOfDay: startOfDay,
-            plannerLocation: plannerLocation,
             sortedChipItems: sortedChipItems,
             sortedBirthdayItems: sortedBirthdayItems,
             settings: settings,

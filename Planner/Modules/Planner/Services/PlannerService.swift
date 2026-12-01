@@ -167,11 +167,6 @@ class PlannerService: ObservableObject {
 
     // MARK: - Synchronization
 
-    func syncPlanner(datestamp: String) {
-        let planner = modelContext.getPlanner(for: datestamp)
-        syncPlanner(planner)
-    }
-
     func syncPlanner(_ planner: Planner) {
         guard settings.homeLocation != nil
         else { return }

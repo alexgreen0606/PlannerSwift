@@ -11,6 +11,8 @@ Planner/
 └── _Documentation/   Coding and UI conventions
 ```
 
+See `FileOrganization.md` for what goes *inside* a file (one declaration per file, extensions, MARKs).
+
 ## Dependency Rule
 
 ```
@@ -27,12 +29,13 @@ If a Core file starts needing a domain type, it belongs in a module.
 
 ## Where Does New Code Go?
 
-1. **Used by one screen only?** Put it in that screen under `App/Screens/<Screen>/`.
-2. **Belongs to a single domain, or used by 2+ screens?** Put it in `Modules/<Domain>/`. This includes services and loaders.
-3. **Knows nothing about the domain?** Put it in `Core/`.
-4. **Replaced but still referenced?** Put it in `_Deprecated/` with an `_old` suffix, and delete it once nothing uses it.
+1. **A form?** Put it in its domain's `Modules/<Domain>/Forms/`, no matter which screens present it (see [Forms](#forms)).
+2. **Used by one screen only?** Put it in that screen under `App/Screens/<Screen>/`.
+3. **Belongs to a single domain, or used by 2+ screens?** Put it in `Modules/<Domain>/`. This includes services and loaders.
+4. **Knows nothing about the domain?** Put it in `Core/`.
+5. **Replaced but still referenced?** Put it in `_Deprecated/`, and delete it once nothing uses it.
 
-When screen code becomes shared (step 1 → step 2), move it into a module at that point.
+When screen code becomes shared (step 2 → step 3), move it into a module at that point.
 
 ---
 
@@ -41,7 +44,7 @@ When screen code becomes shared (step 1 → step 2), move it into a module at th
 ```
 App/
 ├── 1_PlannerApp.swift          @main, model container, location services
-├── 2_DataLoader.swift          Loads Settings
+├── 2_SettingsLoader.swift      Loads Settings
 ├── 3_EnvironmentLoader.swift   Creates services and injects them as environment objects
 ├── 4_Onboarding.swift          Onboarding gate, scene-phase and midnight hooks
 ├── 5_RootTabView.swift         Root tabs (Checklists, Trips, Planner)
@@ -52,15 +55,30 @@ App/
     ├── Planner/                A single day's planner (opened as a full-screen cover)
     ├── PlannerTab/             The prominent Planner tab
     │   ├── List/               Upcoming planners / search results
-    │   └── Calendar/           Paged month grid
+    │   └── Calendar/           Vertically scrolling month grid
     ├── Routine/
     ├── Settings/
     └── Trip/
 ```
 
-The numbered files run in launch order.
+The numbered files run in launch order. They are the only files whose names don't match their type exactly.
 
-Each screen has a `<Screen>Root.swift` and optional subfolders: `Components/`, `Forms/`, `Loaders/`, `Types/`, `Layout/`, `Extensions/`. Everything in a screen folder is used only by that screen.
+### Screen Anatomy
+
+Each screen has a `<Screen>Root.swift` and whichever of these subfolders it needs:
+
+```
+App/Screens/<Screen>/
+├── <Screen>Root.swift
+├── Components/   Views used only by this screen (a component with its own parts gets a folder,
+│                 with a nested Components/ inside, e.g. PlannerChipSpread/Components/)
+├── Loaders/      Loader views and loader objects used only by this screen
+├── Types/        Plain structs, enums, and @Observable stores
+├── Layout/       Layout constants
+└── Extensions/   <Type>+<Feature>.swift extensions used only by this screen
+```
+
+Everything in a screen folder is used only by that screen. Screens have no `Forms/` folder: the forms they present live in modules.
 
 When one screen switches between several views, as `PlannerTab` does between list and calendar, each view gets its own subfolder with the same optional subfolders inside.
 
@@ -70,21 +88,21 @@ When one screen switches between several views, as `PlannerTab` does between lis
 
 | Module | Responsibility |
 |---|---|
-| **Birthday** | Birthday calendar events matched to contacts (`ContactService`, `PlannerBirthdayItem`, `BirthdayLabel`). |
-| **ChecklistItem** | Checklists, folders, and their items: model, predicates, changes, navigation, and forms. |
-| **Event** | The `EventDetails` protocol (used by `RoutineEventContext`) and the shared sort-date algorithm (`generateSortDate`). |
+| **Birthday** | Birthday calendar events matched to contacts (`PlannerBirthdayItem`, `BirthdayLabel`), and the contact form. |
+| **Checklist** | Checklists, folders, and their items: model, predicates, operations, navigation, list drafts, deletion confirmations, and forms. |
+| **Event** | The shared sort-date algorithm (`SortDateGenerator`). |
 | **EventKit** | Access to the system calendar: `CalendarService`, `PlannerEkEventLoader`, `EkEventPlannerState` (Planner-only state for calendar events), and EventKit extensions. |
 | **Location** | `Location` model, `LocationService` (device location), `LocationSearchService`, and the location form. |
 | **Onboarding** | The onboarding flow: shared frame and buttons (`Views/`) and each step (`Screens/`). |
-| **Planner** | `Planner` (one day), plus `PlannerService` (list, search, and routine/weather syncing), `PlannerCoverStore`, `TodayService`, `PlannerLoader`, and `PlannerHeader`. |
-| **PlannerEvent** | `PlannerEvent` SwiftData model: predicates, changes, flagging/carry-over, and `RoutineEventRecordContext`. |
-| **PlannerItem** | `PlannerItem`, the shared row model for PlannerEvents and calendar events. Includes the planner loaders (`PlannerContextLoader`, `PlannerItemContextLoader`, `EkEventPlannerStateLoader`), item changes, adornments, and the event form sheet. |
+| **Planner** | `Planner` (one day), plus `PlannerService` (list, search, and weather syncing), `PlannerCoverStore`, `TodayService`, `PlannerLoader`, and `PlannerHeader`. |
+| **PlannerEvent** | `PlannerEvent` SwiftData model: predicates, operations, and flagging/carry-over. |
+| **PlannerItem** | `PlannerItem`, the shared row model for planner events, calendar events, and routine occurrences. Includes the planner loaders (`PlannerContextLoader`, `PlannerItemContextLoader`, `EkEventPlannerStateLoader`) and the types they produce, item operations, deletion confirmations, adornments, the event form sheet, and the transfer events form. |
 | **PlannerPreview** | The read-only day preview shared by the planner list and trip cards (`PlannerPreviewLoaderView`, `PlannerPreviewContext`, `PlannerPreviewContentView`). |
-| **Routine** | Routines, routine events, and `syncRoutine` (applies a routine to a planner). |
-| **Search** | `SearchService`, search queries and results, per-domain search scoring extensions, and the search UI (`PlannerSearchWrapperView` for the search bar, `PlannerSearchToolbarContent` for the filter, search, and reset buttons). |
-| **Settings** | `Settings` model and app preferences (accent color, color scheme, homepage). |
-| **Trip** | `Trip` model, `TripsContextLoader`, and trip UI helpers. |
-| **Weather** | `PlannerWeather` model, WeatherKit syncing, `PlannerWeatherLoader`, and weather views. |
+| **Routine** | Routines and their versioned event series (`RoutineEventSeries`, `RoutineEventVersion`, `RoutineEventPlacement`, `RoutineEventPlannerState`), the in-memory `RoutineEventOccurrence`, routine loaders, and the routine event and transfer forms. |
+| **Search** | `SearchService`, search queries and results, per-domain search scoring extensions, and the search UI (`PlannerSearchWrapperView` for the search bar, `PlannerSearchToolbarView` for the filter, search, and reset buttons). |
+| **Settings** | `Settings` model, app preferences (accent color, color scheme, homepage), and the settings forms (calendars, homepage, toggle transition). |
+| **Trip** | `Trip` model, `TripsContextLoader`, deletion confirmation, the trip form, and trip UI helpers. |
+| **Weather** | `PlannerWeather` model, `PlannerWeatherLoader`, and weather views. |
 
 ### Module Anatomy
 
@@ -93,21 +111,50 @@ Each module uses whichever of these subfolders it needs:
 ```
 Modules/<Domain>/
 ├── Data/
-│   ├── Models/        SwiftData @Model types
-│   ├── Predicates/    static Predicate builders (lowercase file names, e.g. planners.swift)
-│   ├── Modifiers/     ModelContext+<Domain>.swift (CRUD)
-│   │   └── _Advanced/ Multi-step changes, with _Helpers/ for their internals
-│   └── Constants/     Static seed or config data
+│   ├── Models/        SwiftData @Model types (with their own extensions in the same file)
+│   ├── Predicates/    <Model>+Predicates.swift: static Predicate builders
+│   ├── Operations/    ModelContext+<Domain>.swift: CREATE / READ / UPDATE / DELETE
+│   │   └── _Advanced/ Multi-step operations, with _Helpers/ for their internals
+│   └── Constants/     <Domain>Data enums of static seed or config data
 ├── Services/          ObservableObject services, injected via the environment
-├── Loaders/           SwiftUI loader views, and the context types they produce
-├── Types/             Plain structs and enums
-├── Extensions/        <Type>+.swift extensions
-├── Utilities/         Free functions
+├── Loaders/           Loader views (and the ObservableObjects that back them)
+├── Types/             Plain structs, enums, protocols, drafts, and the context types loaders produce
+├── Extensions/        <Type>+<Feature>.swift extensions on types this module doesn't declare
+├── Utilities/         Free functions and enum namespaces used by more than one file
+├── Confirmations/     ConfirmationConfig+<Domain>.swift: deletion confirmation factories
+├── Forms/             Forms and sheets that edit this domain (a form with parts gets a folder)
 ├── Views/             Reusable SwiftUI views (sub-features get their own folder)
-├── UI/                Non-view UI configuration (deletion configs, labels)
+├── UI/                User-facing copy: string constants and labels
 ├── Layout/            Layout constants
 └── Navigation/        Navigation helpers
 ```
+
+`Data/Operations/` holds `ModelContext` extensions. It isn't called `Modifiers` so it isn't confused with SwiftUI's `ViewModifier`.
+
+### Forms
+
+Every form lives in the `Forms/` folder of the domain it edits, however many screens present it. A form calls its domain's operations and uses its domain's drafts, and the screens that present it change over time (`TripForm` is opened from both the Trip screen and a Planner chip).
+
+A form with parts gets a folder named after it, with its own kind folders inside:
+
+```
+Modules/Trip/Forms/TripForm/
+├── TripForm.swift
+├── Components/DateRangePicker.swift
+└── Types/DraftTrip.swift
+```
+
+| Form | Module |
+|---|---|
+| `ContactForm` | Birthday |
+| `ChecklistItemForm`, `TransferChecklistItemsForm` | Checklist |
+| `LocationForm` | Location |
+| `EventFormSheet`, `TransferEventsForm` | PlannerItem |
+| `RoutineEventForm`, `TransferRoutineEventsForm` | Routine |
+| `CalendarsForm`, `HomepageForm`, `ToggleTransitionForm` | Settings |
+| `TripForm` | Trip |
+
+Domain-agnostic form building blocks (`FormTitleField`, `FormNotesField`, `FormSaveButton`, …) stay in `Core/Views/_Forms/`.
 
 ---
 
@@ -118,37 +165,37 @@ Building blocks with no knowledge of the domain.
 ```
 Core/
 ├── Configurations/          IconConfig, ToggleConfig
-├── Layout/                  Shared layout constants
+├── Layout/                  Shared layout constants (Layout)
 ├── Persistence/             ModelContext helpers (save, cleanup, migrations)
 ├── Primitives+/             Extensions on Swift/SwiftUI types (String+, View+, …)
-├── Types/                   Shared enums (Month, TabId)
-├── UI/                      Shared UI constants and messages
+├── Types/                   Shared enums (Month)
+├── UI/                      Shared user-facing copy (UI)
 ├── Views/                   Base views (_Buttons, _Forms, _Text, icons, toolbars)
-├── _Confirmation/           Confirmation-dialog modifier
+├── _Confirmation/           Confirmation dialogs: ConfirmationConfig and View+Confirmation
 ├── _Datestamps/             Datestamp ("yyyy-MM-dd") parsing, formatting, and math
-├── _ListItemDetails/        Protocol for persisted list rows (used by the legacy list)
 ├── _SortableTextfieldList/  Generic sortable, editable text-field list (ListEngine)
 └── _Toasts/                 Toast presentation
 ```
-
-Underscore-prefixed folders are self-contained features. Unprefixed folders are grab-bags of small shared pieces.
 
 ---
 
 ## _Deprecated
 
-Legacy code still referenced by live screens. Nothing new should depend on it.
+Legacy code. Nothing new should depend on it.
 
-| Item | Blocked on |
+| Item | Status |
 |---|---|
-| `_SortableTextfieldList_old/`, `*_old.swift` list components | Moving the Checklist, Folder, and Routine screens to `Core/_SortableTextfieldList`. |
-| `EkEventContext/` | Every device having run `migrateLegacyEkEventPlannerEvents`. Remove it together with the `eKEventContext` branches in PlannerEvent predicates and the calendar-record deletion chain. |
+| `ListItem_Original/EKEventContext.swift`, `CGColor+Hex.swift` | Still in the SwiftData schema. Blocked on every device having run `migrateLegacyEkEventPlannerEvents`. Remove together with the `eKEventContext` relationship on `PlannerEvent` and the legacy migrations in `Core/Persistence`. |
+| `Routine_Original/` | The legacy routine models (`Routine`, `RoutineEvent`, `RoutineEventContext`, `RoutineEventRecordContext`), the `EventDetails` / `ListItemDetails` protocols they conform to, and `migrateLegacyRoutines`. The models are still in the SwiftData schema, and `migrateLegacyRoutines` still runs on launch. Live models reference them only from their `// MARK: - Legacy` sections (see `SwiftData.md`). To delete the folder, remove the legacy sections from `Planner` and `PlannerEvent`, the legacy record merge in `deduplicatePlanner`, the schema entries in `PlannerApp`, and the `migrateLegacyRoutines` call. |
 
 ---
 
-## Naming
+## Folder Naming
 
 - Folders are `PascalCase`. Use plural names for collections (`Services`, `Loaders`, `Views`).
-- An underscore prefix (`_Advanced`, `_Forms`, `_Datestamps`) marks a sub-feature or self-contained group.
-- Extension files are named `<Type>+.swift`, or `<Type>+<Topic>.swift` for focused extensions.
-- See `NamingConventions.md` for type and symbol naming.
+- **Kind folders** (`Types`, `Views`, `Extensions`, …) are unprefixed.
+- An **underscore prefix** marks a group or self-contained feature *inside* another folder:
+  - Feature folders in Core: `_Datestamps`, `_Toasts`, `_SortableTextfieldList`.
+  - Groups inside a kind folder: `Views/_Forms`, `Views/_Buttons`, `Views/_Text`, `Operations/_Advanced`.
+- Forms live in an unprefixed `Forms/` kind folder in their module (`Modules/<Domain>/Forms/`). `Core/Views/_Forms/` is only for domain-agnostic form building blocks.
+- A folder named after a single view (`TripForm/`, `LocationForm/`, `PlannerHeader/`) holds that view and its parts. It is unprefixed and contains its own kind folders (`Components/`, `Types/`).

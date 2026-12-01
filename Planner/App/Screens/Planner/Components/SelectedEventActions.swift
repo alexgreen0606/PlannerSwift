@@ -10,7 +10,6 @@ import SwiftUI
 
 struct SelectedEventActionsView: View {
     @Binding var showTransferSheet: Bool
-    let planner: Planner
     let namespace: Namespace.ID
 
     @Environment(\.modelContext) private var modelContext
@@ -18,7 +17,7 @@ struct SelectedEventActionsView: View {
     @EnvironmentObject private var plannerEngine: ListEngine<PlannerItem>
 
     private var deleteConfig: ConfirmationConfig {
-        bulkDeletePlannerItemConfig(
+        ConfirmationConfig.bulkDeletePlannerItems(
             items: plannerEngine.selectedItems,
             delete: deleteSelectedEvents
         )

@@ -8,11 +8,10 @@
 import SwiftUI
 
 // Note: Ensure this is placed within a NavigationStack.
-// Note: Add `PlannerSearchToolbarContent` to the toolbar for the filter, search, and reset buttons.
+// Note: Add `PlannerSearchToolbarView` to the toolbar for the filter, search, and reset buttons.
 
 struct PlannerSearchWrapperView<Content: View>: View {
     var isSearchFocused: FocusState<Bool>.Binding
-    let settings: Settings
     let content: () -> Content
 
     @EnvironmentObject private var plannerService: PlannerService
@@ -34,7 +33,7 @@ struct PlannerSearchWrapperView<Content: View>: View {
             }
     }
 
-    // MARK: - View Helpers
+    // MARK: - View Builders
 
     @ViewBuilder
     private var searchBar: some View {

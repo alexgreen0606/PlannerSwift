@@ -6,6 +6,7 @@
 //
 
 import EventKit
+import Foundation
 import SwiftDate
 import SwiftUI
 
@@ -359,4 +360,33 @@ struct PlannerItemBottomAdornmentView: View {
             todaystamp: todayService.todaystamp
         )
     }
+}
+
+// MARK: - Typed Location
+
+private struct TypedLocation {
+    let location: Location?
+    let type: LocationType
+}
+
+// MARK: - Location Context
+
+private struct LocationContext: Identifiable {
+    var location: Location?
+    var types: [LocationType] = []
+
+    var id: String { location.coordinateId }
+
+    func locationName(deviceLocationName: String) -> String {
+        location?.name ?? deviceLocationName
+    }
+}
+
+// MARK: - Location Type
+
+private enum LocationType {
+    case home
+    case trip
+    case event
+    case current
 }

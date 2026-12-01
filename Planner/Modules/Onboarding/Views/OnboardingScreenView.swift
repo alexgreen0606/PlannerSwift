@@ -1,5 +1,5 @@
 //
-//  OnboardingScreen.swift
+//  OnboardingScreenView.swift
 //  Planner
 //
 //  Created by Alex Green on 7/10/26.

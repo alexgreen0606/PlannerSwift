@@ -6,6 +6,7 @@
 //
 
 import Combine
+import Foundation
 import Fuse
 import SwiftData
 import SwiftDate
@@ -183,5 +184,15 @@ final class TodayService: ObservableObject {
         )
 
         scheduleMidnightUpdate()
+    }
+}
+
+// MARK: - Helpers
+
+private func getNext30Datestamps() -> [String] {
+    (0..<30).map { offset in
+        DateInRegion(region: .local)
+            .dateByAdding(offset, .day)
+            .datestamp
     }
 }

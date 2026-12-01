@@ -53,10 +53,6 @@ final class ListEngine<Item: ListItem>: ObservableObject {
         activeEditor != nil
     }
 
-    var canToggleItems: Bool {
-        toggleState != nil
-    }
-
     var dimWhenSelecting: Color? {
         isSelectMode ? Color.tertiary : nil
     }
@@ -210,7 +206,7 @@ final class ListEngine<Item: ListItem>: ObservableObject {
         selectedItems = []
     }
 
-    // MARK: - Helper Functions
+    // MARK: - Helpers
 
     // MARK: Completed Items
 

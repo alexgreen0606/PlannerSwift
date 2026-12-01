@@ -193,7 +193,7 @@ struct ChecklistRootView: View {
         }
     }
 
-    // MARK: - View Builder
+    // MARK: - View Builders
 
     private func valueSpread(completed: Bool) -> some View {
         ChecklistItemFinanceView(
@@ -285,5 +285,15 @@ struct ChecklistRootView: View {
 
         createItem(at: targetIndex)
         scrollProxy.scrollToBottomOfList()
+    }
+}
+
+// MARK: - Sheet Context
+
+private struct ChecklistItemSheetContext: Identifiable {
+    var checklistItem: ChecklistItem
+
+    var id: ChecklistItem.ID {
+        checklistItem.id
     }
 }

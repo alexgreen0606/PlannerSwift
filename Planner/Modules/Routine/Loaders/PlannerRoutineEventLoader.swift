@@ -56,6 +56,7 @@ struct PlannerRoutineEventLoaderView<Content: View>: View {
 
 // MARK: - Helpers
 
+// Note: Internal (not private) so unit tests can run the loader's filtering logic.
 extension Array where Element == RoutineEventVersion {
     /// Converts the versions active on a planner's day into the planner's routine event items.
     @MainActor

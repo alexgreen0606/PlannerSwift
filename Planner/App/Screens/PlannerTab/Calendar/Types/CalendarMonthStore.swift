@@ -6,7 +6,6 @@
 //
 
 import Observation
-import SwiftUI
 
 /// The calendar's shared month content.
 ///
@@ -20,15 +19,15 @@ final class CalendarMonthStore {
     private(set) var activeMonthOffsets: Set<Int> = []
 
     @ObservationIgnored private var retainCounts: [Int: Int] = [:]
-    @ObservationIgnored private var contents: [Int: CalendarMonthContent] = [:]
+    @ObservationIgnored private var contents: [Int: Content] = [:]
 
     /// A month's content. Observed per month, so a new layout only updates that month's weeks.
-    func content(for monthOffset: Int) -> CalendarMonthContent {
+    func content(for monthOffset: Int) -> Content {
         if let content = contents[monthOffset] {
             return content
         }
 
-        let content = CalendarMonthContent()
+        let content = Content()
         contents[monthOffset] = content
         return content
     }
@@ -54,9 +53,13 @@ final class CalendarMonthStore {
     }
 }
 
-/// One month's loaded content.
-@Observable
-final class CalendarMonthContent {
-    /// Nil until the month first loads.
-    var layout: CalendarMonthLayout?
+// MARK: - Content
+
+extension CalendarMonthStore {
+    /// One month's loaded content.
+    @Observable
+    final class Content {
+        /// Nil until the month first loads.
+        var layout: CalendarMonthLayout?
+    }
 }

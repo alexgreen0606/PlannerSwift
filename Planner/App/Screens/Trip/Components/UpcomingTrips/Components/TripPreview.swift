@@ -17,7 +17,6 @@ struct TripPreviewView: View {
     @AppStorage("accentColor") var accentColor: AccentColor =
         .blue
 
-    @Environment(\.modelContext) private var modelContext
     @EnvironmentObject private var todayService: TodayService
     @EnvironmentObject private var plannerService: PlannerService
 
@@ -194,4 +193,10 @@ struct TripPreviewView: View {
         .contentShape(Rectangle())
         .onTapGesture(perform: openEditSheet)
     }
+}
+
+// MARK: - Helpers
+
+private func tripRenderId(tripId: PersistentIdentifier, isExpanded: Bool) -> String {
+    "\(String(describing: tripId))_\(isExpanded)"
 }

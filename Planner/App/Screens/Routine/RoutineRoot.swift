@@ -5,6 +5,7 @@
 //  Created by Alex Green on 4/5/26.
 //
 
+import Foundation
 import SwiftData
 import SwiftDate
 import SwiftUI
@@ -242,7 +243,7 @@ struct RoutineRootView: View {
                 secondaryColor: Color.tertiary
             ),
             completedIconConfig: IconConfig(name: ""),
-            confirmation: removeRoutineEventFromWeekdayConfig(
+            confirmation: ConfirmationConfig.removeRoutineEventFromWeekday(
                 item: item,
                 remove: {
                     removeItemFromWeekday(item)
@@ -275,5 +276,16 @@ struct RoutineRootView: View {
             todayStartOfDay: todayService.todayStartOfDay,
             ekEventStore: calendarService.ekEventStore
         )
+    }
+}
+
+// MARK: - Sheet Context
+
+private struct RoutineEventSheetContext: Identifiable {
+    let series: RoutineEventSeries
+
+    /// Matches the row's transition source (`RoutineEventItem.id`).
+    var id: UUID {
+        series.stableId
     }
 }

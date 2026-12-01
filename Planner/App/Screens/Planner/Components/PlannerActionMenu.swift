@@ -15,7 +15,6 @@ struct PlannerActionMenuView: View {
     let hasVisibleEvents: Bool
 
     @Environment(\.modelContext) private var modelContext
-    @EnvironmentObject private var plannerEngine: ListEngine<PlannerItem>
     @EnvironmentObject private var calendarService: CalendarService
     @EnvironmentObject private var todayService: TodayService
 
@@ -48,7 +47,7 @@ struct PlannerActionMenuView: View {
     }
 
     private var deleteCompletedConfig: ConfirmationConfig {
-        bulkDeleteCompletedPlannerItemConfig(
+        ConfirmationConfig.bulkDeleteCompletedPlannerItems(
             completedEventCount: rawCompletedEvents.count,
             dateLabel: dateLabel,
             hasCalendarAccess: calendarService.hasCalendarAccess == true,

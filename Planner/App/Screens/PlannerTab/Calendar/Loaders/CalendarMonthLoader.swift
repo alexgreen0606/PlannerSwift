@@ -5,13 +5,11 @@
 //  Created by Alex Green on 11/26/26.
 //
 
-import Combine
-import Contacts
 import EventKit
+import os
 import SwiftData
 import SwiftDate
 import SwiftUI
-import os
 
 /// Loads everything a calendar month needs and structures it into a `CalendarMonthLayout`.
 ///
@@ -69,12 +67,13 @@ struct CalendarMonthLoaderView<Content: View>: View {
                 datestamp: datestamp,
                 start: startOfDay.date,
                 end: (startOfDay + 1.days).date,
+                region: startOfDay.region,
                 planner: planner
             )
         }
     }
 
-    // MARK: Body
+    // MARK: - Body
 
     var body: some View {
         CalendarMonthEventLoaderView(
@@ -138,6 +137,18 @@ private struct CalendarMonthEventLoaderView<Content: View>: View {
             ),
             sort: \.sortDate
         )
+
+        // Note: Generic routine occurrences are never shown on the calendar, so only
+        // customized states are fetched. Nothing is generated from the routine.
+        _customizedRoutineEventStates = Query(
+            filter: RoutineEventPlannerState.customizedCalendarMonthStates(
+                start: range?.start ?? .distantPast,
+                end: range?.end ?? .distantPast,
+                minDatestamp: validDatestamps.min() ?? "",
+                maxDatestamp: validDatestamps.max() ?? ""
+            ),
+            sort: \.sortDate
+        )
     }
     
     private let range: DateInterval?
@@ -145,6 +156,7 @@ private struct CalendarMonthEventLoaderView<Content: View>: View {
     @EnvironmentObject private var calendarService: CalendarService
 
     @Query private var plannerEvents: [PlannerEvent]
+    @Query private var customizedRoutineEventStates: [RoutineEventPlannerState]
 
     @StateObject private var ekEventLoader: CalendarMonthEkEventLoader
 
@@ -155,7 +167,7 @@ private struct CalendarMonthEventLoaderView<Content: View>: View {
         calendarService.ekEventReloadKey(range: range, settings: settings)
     }
 
-    // MARK: Body
+    // MARK: - Body
 
     var body: some View {
         // Note: Matches by identifier so the predicate stays small across a whole month.
@@ -169,6 +181,7 @@ private struct CalendarMonthEventLoaderView<Content: View>: View {
                 ekEventItems: ekEventItems,
                 birthdayThumbnails: ekEventLoader.birthdayThumbnails,
                 plannerEvents: plannerEvents,
+                customizedRoutineEventStates: customizedRoutineEventStates,
                 isComplete: ekEventLoader.hasLoaded,
                 content: content
             )
@@ -187,20 +200,22 @@ private struct CalendarMonthLayoutView<Content: View>: View {
     let ekEventItems: [PlannerItem]
     let birthdayThumbnails: [String: Data]
     let plannerEvents: [PlannerEvent]
+    let customizedRoutineEventStates: [RoutineEventPlannerState]
     let isComplete: Bool
     let content: (CalendarMonthLayout) -> Content
 
     @EnvironmentObject private var plannerService: PlannerService
     
     private var layout: CalendarMonthLayout {
-        let state = calendarSignposter.beginInterval("CalendarMonthLayout")
-        defer { calendarSignposter.endInterval("CalendarMonthLayout", state) }
+        let state = CalendarSignposter.shared.beginInterval("CalendarMonthLayout")
+        defer { CalendarSignposter.shared.endInterval("CalendarMonthLayout", state) }
 
         var layout = CalendarMonthLayoutBuilder.build(
             days: days,
             ekEventItems: ekEventItems,
             birthdayThumbnails: birthdayThumbnails,
             plannerEvents: plannerEvents,
+            customizedRoutineEventStates: customizedRoutineEventStates,
             laneCount: laneCount,
             activeQuery: plannerService.activeQuery
         )
@@ -208,139 +223,9 @@ private struct CalendarMonthLayoutView<Content: View>: View {
         return layout
     }
     
-    // MARK: Body
+    // MARK: - Body
 
     var body: some View {
         content(layout)
-    }
-}
-
-// MARK: - EventKit Loader
-
-nonisolated private let calendarSignposter = OSSignposter(
-    subsystem: Bundle.main.bundleIdentifier ?? "Planner",
-    category: "Calendar"
-)
-
-/// Fetches every calendar event overlapping a month grid's range in a single EventKit query.
-///
-/// The fetch runs off the main thread, so a month never blocks scrolling while it loads. Its
-/// events appear when the fetch finishes.
-@MainActor
-final class CalendarMonthEkEventLoader: ObservableObject {
-    private let calendarService: CalendarService
-    private let settings: Settings
-    private var range: DateInterval?
-    private var loadTask: Task<Void, Never>?
-    private var cancellables: Set<AnyCancellable> = []
-
-    @Published private(set) var ekEvents: [EKEvent] = []
-
-    /// Contact thumbnails for birthday events, keyed by contact identifier.
-    @Published private(set) var birthdayThumbnails: [String: Data] = [:]
-
-    /// Whether the first fetch has finished. Until then, `ekEvents` is empty only because it
-    /// hasn't loaded yet.
-    @Published private(set) var hasLoaded = false
-
-    init(
-        calendarService: CalendarService,
-        settings: Settings,
-        range: DateInterval?
-    ) {
-        self.calendarService = calendarService
-        self.settings = settings
-        self.range = range
-
-        reload()
-
-        calendarService.ekEventChangesPublisher
-            .debounce(for: .milliseconds(100), scheduler: RunLoop.main)
-            .sink { [weak self] in
-                self?.reload()
-            }
-            .store(in: &cancellables)
-    }
-
-    deinit {
-        loadTask?.cancel()
-    }
-
-    func update(range: DateInterval?) {
-        self.range = range
-        reload()
-    }
-
-    /// Keeps the current events on screen until the new ones arrive.
-    func reload() {
-        loadTask?.cancel()
-
-        let calendars = calendarService.visibleCalendars(settings: settings)
-
-        // Note: Passing an empty array to the predicate would search all calendars.
-        guard let range, !calendars.isEmpty else {
-            ekEvents = []
-            birthdayThumbnails = [:]
-            hasLoaded = true
-            return
-        }
-
-        let request = FetchRequest(
-            eventStore: calendarService.ekEventStore,
-            contactStore: calendarService.cnContactStore,
-            calendars: calendars,
-            includeThumbnails: calendarService.hasContactsAccess == true,
-            range: range
-        )
-
-        loadTask = Task { [weak self] in
-            let result = await Task.detached(priority: .userInitiated) {
-                Self.fetch(request)
-            }.value
-
-            guard !Task.isCancelled, let self else { return }
-
-            self.birthdayThumbnails = result.birthdayThumbnails
-            self.ekEvents = result.ekEvents
-            self.hasLoaded = true
-        }
-    }
-
-    // MARK: Background Work
-
-    private struct FetchRequest: @unchecked Sendable {
-        let eventStore: EKEventStore
-        let contactStore: CNContactStore
-        let calendars: [EKCalendar]
-        let includeThumbnails: Bool
-        let range: DateInterval
-    }
-
-    private struct FetchResult: @unchecked Sendable {
-        let ekEvents: [EKEvent]
-        let birthdayThumbnails: [String: Data]
-    }
-
-    nonisolated private static func fetch(_ request: FetchRequest) -> FetchResult {
-        let state = calendarSignposter.beginInterval("CalendarMonthEkFetch")
-        defer { calendarSignposter.endInterval("CalendarMonthEkFetch", state) }
-
-        let ekEvents = request.eventStore.events(
-            matching: request.eventStore.predicateForEvents(
-                withStart: request.range.start,
-                end: request.range.end,
-                calendars: request.calendars
-            )
-        )
-
-        return FetchResult(
-            ekEvents: ekEvents,
-            birthdayThumbnails: request.includeThumbnails
-                ? CalendarService.fetchBirthdayThumbnails(
-                    for: ekEvents,
-                    contactStore: request.contactStore
-                )
-                : [:]
-        )
     }
 }

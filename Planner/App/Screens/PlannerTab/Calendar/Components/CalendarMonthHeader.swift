@@ -12,6 +12,8 @@ struct CalendarMonthHeaderView: View {
     let monthstamp: String
     let weekdayColumns: [GridItem]
 
+    // MARK: - Body
+
     var body: some View {
         VStack(spacing: 8) {
             monthHeader

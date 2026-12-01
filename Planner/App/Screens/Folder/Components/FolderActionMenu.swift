@@ -19,7 +19,7 @@ struct FolderActionMenuView: View {
     @State private var showDeleteConfirmation = false
 
     private var deleteFolderConfig: ConfirmationConfig {
-        deleteChecklistItemConfig(
+        ConfirmationConfig.deleteChecklistItem(
             item: folder,
             delete: deleteFolder
         )

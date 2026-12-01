@@ -7,11 +7,6 @@
 
 import SwiftUI
 
-struct PlannerContext {
-    let planner: Planner
-    let itemContext: PlannerItemContext
-}
-
 struct PlannerContextLoaderView<Content: View>: View {
     let datestamp: String
     let settings: Settings

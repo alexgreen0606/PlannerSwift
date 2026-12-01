@@ -8,7 +8,6 @@
 import SwiftUI
 
 struct Toast {
-    let id = UUID()
 
     let title: LocalizedStringKey
     let subtitle: LocalizedStringKey?

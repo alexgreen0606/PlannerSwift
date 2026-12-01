@@ -1,5 +1,5 @@
 //
-//  RootTabView.swift
+//  5_RootTabView.swift
 //  Planner
 //
 //  Created by Alex Green on 12/1/25.
@@ -161,4 +161,12 @@ struct RootTabView: View {
             .interactiveDismissDisabled(true)
         }
     }
+}
+
+// MARK: - Tab ID
+
+private enum TabId {
+    case planner
+    case trips
+    case checklists
 }

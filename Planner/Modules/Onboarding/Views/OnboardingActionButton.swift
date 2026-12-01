@@ -44,7 +44,7 @@ struct OnboardingActionButtonView: View {
             .onTapGesture(perform: handleTap)
     }
 
-    // MARK: - Function
+    // MARK: - Functions
 
     private func handleTap() {
         withAnimation {

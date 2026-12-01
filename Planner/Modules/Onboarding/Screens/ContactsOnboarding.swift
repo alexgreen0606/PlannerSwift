@@ -18,6 +18,8 @@ struct ContactsOnboardingView: View {
 
     @State private var visibleChips: Int = 0
 
+    // MARK: - Body
+
     var body: some View {
         OnboardingScreenView(
             visibleSampleCount: $visibleChips,

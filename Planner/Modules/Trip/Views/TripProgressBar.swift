@@ -10,18 +10,20 @@ import SwiftUI
 struct TripProgressBarView: View {
     private let trip: Trip
     private let day: CGFloat
-    private let color: Color?
+    private let progressColor: Color?
 
-    init(trip: Trip, day: CGFloat, color: Color? = nil) {
+    init(
+        trip: Trip,
+        day: CGFloat,
+        /// Overrides the accent-colored fill (ex: dimmed while selecting).
+        progressColor: Color? = nil
+    ) {
         self.trip = trip
         self.day = day
-        self.color = color
+        self.progressColor = progressColor
     }
 
     private let PROGRESS_BAR_WIDTH: CGFloat = 100
-
-    @AppStorage("accentColor") var accentColor: AccentColor =
-        .blue
 
     var progress: Double {
         guard trip.sortedPlanners.count > 0 else { return 0 }
@@ -34,7 +36,8 @@ struct TripProgressBarView: View {
     var body: some View {
         ProgressBarView(
             width: PROGRESS_BAR_WIDTH,
-            progress: progress
+            progress: progress,
+            progressColor: progressColor
         )
     }
 }

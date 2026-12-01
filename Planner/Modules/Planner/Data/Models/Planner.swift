@@ -5,7 +5,11 @@
 //  Created by Alex Green on 12/22/25.
 //
 
+import EventKit
+import Fuse
 import SwiftData
+import SwiftDate
+import SwiftUI
 
 @Model
 class Planner {
@@ -23,10 +27,22 @@ class Planner {
     var location: Location?
 
     // MARK: Sibling
-    var routine: Routine?
+    var trip: Trip?
+
+    init(datestamp: String, location: Location? = nil) {
+        self.datestamp = datestamp
+        self.location = location
+    }
+
+    // MARK: - Legacy
+
+    // Old approach: per-weekday `Routine`s that copied their events into each planner.
+    // Replaced by `RoutineEventSeries` and `RoutineEventPlannerState`. Never read or write these in new
+    // code. They stay in the schema so existing CloudKit records still load and `migrateLegacyRoutines`
+    // can convert them. Remove along with `_Deprecated/Routine_Original/`.
 
     // MARK: Sibling
-    var trip: Trip?
+    var routine: Routine?
 
     // MARK: Children
     @Relationship(
@@ -34,12 +50,67 @@ class Planner {
         inverse: \RoutineEventRecordContext.planner
     )
     var routineEventRecordContexts: [RoutineEventRecordContext]?
+}
 
-    init(datestamp: String, routine: Routine, location: Location? = nil) {
-        self.datestamp = datestamp
-        self.routine = routine
-        self.location = location
+// MARK: - Extension Helpers
 
-        routine.planners.safeAppend(self)
+extension Planner {
+    var safeExcludeRoutine: Bool {
+        if let customExclusion = excludeRoutine {
+            return customExclusion
+        }
+        return trip?.excludeRoutines ?? false
+    }
+
+    func startOfDay(settings: Settings) -> DateInRegion {
+        datestamp.startOfDay(in: region(settings: settings))
+    }
+
+    // MARK: - Location Variables
+
+    func location(settings: Settings)
+        /// nil means the device location is used and hasn't loaded yet.
+        -> Location?
+    {
+        location
+            ?? trip?.location
+            ?? settings.homeLocation
+    }
+
+    func region(settings: Settings) -> Region {
+        location?.region ?? trip?.location?.region ?? settings.homeRegion
+    }
+
+    func locationLabel(settings: Settings)
+        -> String
+    {
+        location(settings: settings)?.name
+            ?? "Current Location"
+    }
+
+    func locationIconConfig(settings: Settings, accentColor: AccentColor)
+        -> IconConfig
+    {
+        if location != nil {
+            return IconConfig(
+                name: "mappin.and.ellipse",
+                primaryColor: accentColor.swiftUiColor
+            )
+        }
+
+        if trip != nil {
+            return IconConfig(
+                name: "suitcase"
+            )
+        }
+
+        return settings.homeLocationIconConfig
+    }
+
+    // MARK: Legacy
+
+    /// Old approach. See the legacy section on `Planner`.
+    var safeRoutineEventRecordContexts: [RoutineEventRecordContext] {
+        routineEventRecordContexts ?? []
     }
 }

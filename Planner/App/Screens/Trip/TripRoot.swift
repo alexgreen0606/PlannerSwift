@@ -16,15 +16,11 @@ struct TripRootView: View {
     @AppStorage("accentColor") var accentColor: AccentColor =
         .blue
 
-    @AppStorage("lastRefresh") private var lastRefresh: Double = 0
 
     @EnvironmentObject private var calendarService: CalendarService
     @EnvironmentObject private var todayService: TodayService
     @EnvironmentObject private var locationService: LocationService
-    @EnvironmentObject private var plannerCoverStore: PlannerCoverStore
     @EnvironmentObject private var plannerService: PlannerService
-
-    @State private var showNewRoutineEventSheet = false
 
     @State private var tripSheetContext: TripSheetContext? = nil
 
@@ -39,7 +35,6 @@ struct TripRootView: View {
                         UpcomingTripsView(
                             tripSheetContext: $tripSheetContext,
                             tripsContext: context,
-                            scrollProxy: scrollProxy,
                             settings: settings,
                             namespace: namespace
                         )

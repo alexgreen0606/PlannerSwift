@@ -16,7 +16,6 @@ struct ChecklistActionMenuView: View {
 
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
-    @EnvironmentObject private var listEngine: ListEngine<ChecklistItem>
 
     @State private var showDeleteCompletedConfirmation = false
     @State private var showDeleteChecklistConfirmation = false
@@ -26,7 +25,7 @@ struct ChecklistActionMenuView: View {
     }
 
     private var deleteCompletedConfig: ConfirmationConfig {
-        bulkDeleteCompletedChecklistItemsConfig(
+        ConfirmationConfig.bulkDeleteCompletedChecklistItems(
             completedItems: completedItems,
             parent: checklist,
             delete: deleteCompletedItems
@@ -34,7 +33,7 @@ struct ChecklistActionMenuView: View {
     }
 
     private var deleteChecklistConfig: ConfirmationConfig {
-        deleteChecklistItemConfig(
+        ConfirmationConfig.deleteChecklistItem(
             item: checklist,
             delete: deleteEntireChecklist
         )

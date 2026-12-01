@@ -7,7 +7,7 @@
 
 import SwiftUI
 
-struct PlannerSearchToolbarContent: ToolbarContent {
+struct PlannerSearchToolbarView: ToolbarContent {
     var isSearchFocused: FocusState<Bool>.Binding
     let settings: Settings
 

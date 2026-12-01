@@ -1,5 +1,5 @@
 //
-//  PlannerListItemTimeAdornment.swift
+//  PlannerItemTimeAdornment.swift
 //  Planner
 //
 //  Created by Alex Green on 11/22/26.

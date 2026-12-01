@@ -41,10 +41,7 @@ struct PlannerRootView: View {
         )
     }
 
-    @AppStorage("accentColor") var accentColor: AccentColor =
-        .blue
 
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
     @EnvironmentObject private var todayService: TodayService
     @EnvironmentObject private var calendarService: CalendarService
@@ -230,7 +227,6 @@ struct PlannerRootView: View {
             ),
             selectedItemActions: SelectedEventActionsView(
                 showTransferSheet: $showTransferSheet,
-                planner: planner,
                 namespace: namespace
             ),
             createItem: {

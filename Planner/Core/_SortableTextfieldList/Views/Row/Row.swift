@@ -276,7 +276,6 @@ struct RowView<
     private var titleTextfield: some View {
         TextfieldView(
             text: $editorSession.draft.title,
-            tint: tint,
             shouldResign: !listEngine.isFocused,
             isFocused: isItemFocused,
             onEndEditing: {

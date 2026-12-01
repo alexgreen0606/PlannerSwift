@@ -90,7 +90,7 @@ struct ToastRootView<Content: View>: View {
             }
     }
 
-    // MARK: - Function
+    // MARK: - Functions
 
     private func dismiss() {
         withAnimation(animation) {

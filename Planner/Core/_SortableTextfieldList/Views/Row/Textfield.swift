@@ -11,7 +11,6 @@ import UIKit
 
 struct TextfieldView: UIViewRepresentable {
     @Binding var text: String
-    var tint: Color
     var shouldResign: Bool
     var isFocused: Bool
     var onEndEditing: () -> Void
@@ -21,7 +20,6 @@ struct TextfieldView: UIViewRepresentable {
         let textField = UITextView()
 
         textField.delegate = context.coordinator
-        context.coordinator.textView = textField
 
         textField.isEditable = true
         textField.isSelectable = true
@@ -83,13 +81,10 @@ struct TextfieldView: UIViewRepresentable {
 
     final class Coordinator: NSObject, UITextViewDelegate {
         var parent: TextfieldView
-        weak var textView: UITextView?
 
         init(_ parent: TextfieldView) {
             self.parent = parent
         }
-
-        private var toolbarKey: UInt8 = 0
 
         func textViewDidChange(_ textView: UITextView) {
             parent.text = textView.text

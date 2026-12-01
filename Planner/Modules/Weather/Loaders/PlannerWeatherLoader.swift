@@ -20,7 +20,7 @@ struct PlannerWeatherLoaderView<Content: View>: View {
         ).coordinateId
     }
 
-    // MARK: Body
+    // MARK: - Body
 
     var body: some View {
         if let coordinateId {
@@ -59,7 +59,7 @@ private struct PlannerWeatherQueryView<Content: View>: View {
 
     @Query private var forecasts: [PlannerWeather]
 
-    // MARK: Body
+    // MARK: - Body
 
     var body: some View {
         content(forecasts.first)

@@ -14,7 +14,8 @@ import SwiftUI
 /// Used by both the planner list and the trip day previews.
 ///
 /// Unlike `PlannerContextLoaderView`, this loader is read-only: it never creates
-/// `EkEventPlannerState`s for new calendar events. Placement happens when the planner is opened.
+/// `EkEventPlannerState`s for new calendar events or `RoutineEventPlannerState`s for routine
+/// occurrences. Placement happens when the planner is opened.
 struct PlannerPreviewLoaderView<Content: View>: View {
     private let datestamp: String
     private let activeQuery: PlannerSearchQuery?
@@ -65,20 +66,6 @@ struct PlannerPreviewLoaderView<Content: View>: View {
             }
         }
     }
-}
-
-// MARK: - Preview Items
-
-/// The raw, unfiltered items of a planner's day.
-struct PlannerPreviewItems {
-    /// Birthday calendar events, sorted by title.
-    let sortedBirthdayItems: [PlannerBirthdayItem]
-    /// All-day and multi-day calendar events, sorted by title.
-    let sortedChipItems: [PlannerItem]
-    /// Timed calendar events that start on this day, paired with their state and sorted by sortDate.
-    let sortedEkEventItems: [PlannerItem]
-    /// Planner-owned events, sorted by sortDate.
-    let sortedPlannerEvents: [PlannerEvent]
 }
 
 // MARK: - Preview Item Loader
@@ -133,6 +120,11 @@ private struct PlannerPreviewItemLoaderView<Content: View>: View {
         )
     }
 
+    /// Planner-owned events only. Legacy calendar copies are read directly from EventKit instead.
+    private var sortedOwnedPlannerEvents: [PlannerEvent] {
+        sortedPlannerEvents.filter { $0.eKEventContext == nil }
+    }
+
     private var chipItems: [PlannerItem] {
         ekEventLoader.sortedChipEvents.compactMap {
             PlannerItem(ekEvent: $0, state: nil)
@@ -145,16 +137,25 @@ private struct PlannerPreviewItemLoaderView<Content: View>: View {
         EkEventPlannerStateLoaderView(
             ekEvents: ekEventLoader.sortedListEvents
         ) { ekEventItems in
-            content(
-                PlannerPreviewItems(
-                    sortedBirthdayItems: ekEventLoader.sortedBirthdayItems,
-                    sortedChipItems: chipItems,
-                    sortedEkEventItems: ekEventItems.sorted {
-                        $0.sortDate < $1.sortDate
-                    },
-                    sortedPlannerEvents: sortedPlannerEvents
+            // Note: Read-only. Unplaced occurrences are shown without creating planner states.
+            PlannerRoutineEventLoaderView(
+                planner: planner,
+                startOfDay: startOfDay
+            ) { routineEventItems in
+                content(
+                    PlannerPreviewItems(
+                        sortedBirthdayItems: ekEventLoader.sortedBirthdayItems,
+                        sortedChipItems: chipItems,
+                        sortedEkEventItems: ekEventItems.sorted {
+                            $0.sortDate < $1.sortDate
+                        },
+                        sortedPlannerEvents: sortedOwnedPlannerEvents,
+                        sortedRoutineEventItems: routineEventItems.sorted(
+                            by: PlannerPreviewItems.isOrderedBefore
+                        )
+                    )
                 )
-            )
+            }
         }
         .onChange(of: ekEventReloadKey) { _, _ in
             ekEventLoader.update(startOfDay: startOfDay)

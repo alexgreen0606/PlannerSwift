@@ -1,5 +1,5 @@
 //
-//  Onboarding.swift
+//  4_Onboarding.swift
 //  Planner
 //
 //  Created by Alex Green on 7/10/26.
@@ -58,7 +58,6 @@ struct OnboardingView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var systemColorScheme
-    @EnvironmentObject private var plannerCoverStore: PlannerCoverStore
     @EnvironmentObject private var calendarService: CalendarService
     @EnvironmentObject private var plannerService: PlannerService
     @EnvironmentObject private var todayService: TodayService
@@ -85,7 +84,7 @@ struct OnboardingView: View {
                         Array(screens.enumerated()),
                         id: \.element
                     ) { index, screen in
-                        onboardingScreen(index: index, screen: screen)
+                        onboardingScreen(screen)
                             .opacity(index == onboardingIndex ? 1 : 0)
                             .offset(
                                 x: index == onboardingIndex
@@ -122,8 +121,7 @@ struct OnboardingView: View {
 
                 // Ensure needed events are carried over.
                 modelContext.carryOverPastFlaggedPlannerEvents(
-                    todayService: todayService,
-                    settings: settings
+                    todayService: todayService
                 )
 
                 // Build the initial UI.
@@ -182,8 +180,7 @@ struct OnboardingView: View {
             plannerService.loadPlannerList()
 
             modelContext.carryOverPastFlaggedPlannerEvents(
-                todayService: todayService,
-                settings: settings
+                todayService: todayService
             )
         }
 
@@ -208,7 +205,7 @@ struct OnboardingView: View {
     // MARK: - View Builders
 
     @ViewBuilder
-    private func onboardingScreen(index: Int, screen: OnboardingScreen)
+    private func onboardingScreen(_ screen: OnboardingScreen)
         -> some View
     {
         switch screen {

@@ -14,8 +14,6 @@ import WrappingHStack
 struct PlannerChipSpreadView: View {
     @Binding var showLocationSheet: Bool
     let planner: Planner
-    let startOfDay: DateInRegion
-    let plannerLocation: Location?
     let sortedChipItems: [PlannerItem]
     let sortedBirthdayItems: [PlannerBirthdayItem]
     let settings: Settings
@@ -25,7 +23,6 @@ struct PlannerChipSpreadView: View {
     @AppStorage("accentColor") var accentColor: AccentColor =
         .blue
 
-    @EnvironmentObject private var calendarService: CalendarService
     @EnvironmentObject private var plannerEngine: ListEngine<PlannerItem>
 
     private var locationLabel: String {

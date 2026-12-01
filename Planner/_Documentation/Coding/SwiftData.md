@@ -10,6 +10,8 @@ Declare properties in the following order:
 4. Parent relationships
 5. Sibling relationships
 6. Child relationships
+7. Initializers
+8. Legacy properties (see below)
 
 Example:
 
@@ -77,3 +79,35 @@ event.trip = nil
 ```
 
 This rule applies to all parent, child, and sibling relationships.
+
+## Legacy Properties
+
+A property from an old approach can't simply be deleted. CloudKit-backed models keep their fields, and migrations need to read the old data. Keep these properties at the bottom of the model, after the initializers, under a `// MARK: - Legacy` section. Start the section with a comment that says:
+
+- what the old approach was and what replaced it,
+- that new code must never read or write these properties,
+- what to remove them along with.
+
+```swift
+@Model
+class Planner {
+    var datestamp: String = ""
+
+    init(datestamp: String) { ... }
+
+    // MARK: - Legacy
+
+    // Old approach: per-weekday `Routine`s that copied their events into each planner.
+    // Replaced by `RoutineEventSeries` and `RoutineEventPlannerState`. Never read or write these in new
+    // code. They stay in the schema so existing CloudKit records still load and `migrateLegacyRoutines`
+    // can convert them. Remove along with `_Deprecated/Routine_Original/`.
+
+    // MARK: Sibling
+    var routine: Routine?
+}
+```
+
+Don't keep initializers for a legacy approach: nothing should create legacy data anymore. Legacy extension helpers that migrations still need go under a `// MARK: Legacy` label at the end of the type's extension. Code that still has to handle legacy data, such as a migration or a deduplication step, labels that block `// MARK: Legacy` with the same kind of comment.
+
+The legacy models themselves live in `_Deprecated/`.
+

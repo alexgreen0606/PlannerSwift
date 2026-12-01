@@ -10,15 +10,6 @@ import SwiftData
 import SwiftDate
 import SwiftUI
 
-struct PlannerItemContext {
-    /// Planner-owned events, calendar events, and routine events, merged and sorted by sortDate.
-    let sortedListItems: [PlannerItem]
-    /// All-day and multi-day calendar events, read directly from EventKit and sorted by title.
-    let sortedChipItems: [PlannerItem]
-    /// Birthday calendar events, read directly from EventKit  and sorted by title.
-    let sortedBirthdayItems: [PlannerBirthdayItem]
-}
-
 struct PlannerItemContextLoaderView<Content: View>: View {
     private let planner: Planner
     private let settings: Settings

@@ -19,7 +19,7 @@ struct SelectedRoutineEventActionsView: View {
     @EnvironmentObject private var todayService: TodayService
 
     private var deleteConfirmation: ConfirmationConfig {
-        bulkRemoveRoutineEventFromWeekdayConfig(
+        ConfirmationConfig.bulkRemoveRoutineEventsFromWeekday(
             items: listEngine.selectedItems,
             weekday: weekday,
             remove: removeSelectedItemsFromWeekday,

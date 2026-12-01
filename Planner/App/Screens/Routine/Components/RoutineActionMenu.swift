@@ -19,7 +19,7 @@ struct RoutineActionMenuView: View {
     @State private var showDeleteRoutineConfirmation = false
 
     private var deleteConfig: ConfirmationConfig {
-        deleteRoutineConfig(weekday: weekday, delete: deleteRoutine)
+        ConfirmationConfig.deleteRoutine(weekday: weekday, delete: deleteRoutine)
     }
 
     // MARK: - Body

@@ -8,8 +8,16 @@
 import Foundation
 
 struct ConfirmationConfig {
-    let id = UUID()
     let title: String
     let message: String
     let actions: [ConfirmationAction]
+}
+
+// MARK: - Extension Helpers
+
+extension ConfirmationConfig {
+    /// The title for deleting a single item.
+    static func deleteSingleItemMessage(title: String, type: String, inForm: Bool) -> String {
+        "Delete\(inForm ? " this" : "") \(type)\(inForm ? "" : " \"\(title)\"")?"
+    }
 }

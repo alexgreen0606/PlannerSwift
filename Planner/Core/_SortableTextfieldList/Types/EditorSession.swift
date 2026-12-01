@@ -61,13 +61,6 @@ final class EditorSession<Item: ListItem>: ObservableObject {
         commitDraft()
     }
 
-    func delete() {
-        guard !hasFinished else { return }
-        hasFinished = true
-
-        deleteItem(item)
-    }
-
     /// Special handler called before creating new items.
     func commitTitle() {
         draft.commitTitle(to: item)

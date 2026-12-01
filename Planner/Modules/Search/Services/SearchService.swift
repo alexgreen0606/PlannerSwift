@@ -170,7 +170,6 @@ actor SearchService {
 
             let parentDatestamps = try getPlannerDatestamps(
                 startTime: time,
-                query: query,
                 bounds: bounds,
                 plannerDayCache: &plannerDayCache,
                 homeRegion: homeRegion,
@@ -218,7 +217,6 @@ actor SearchService {
                 parentDatestamps = try getPlannerDatestamps(
                     startTime: ekEvent.startDate,
                     endTime: ekEvent.endDate,
-                    query: query,
                     bounds: bounds,
                     plannerDayCache: &plannerDayCache,
                     homeRegion: settings.homeRegion,
@@ -237,7 +235,7 @@ actor SearchService {
         }
     }
 
-    // MARK: - Helper Functions
+    // MARK: - Helpers
 
     private func buildSearchResults(
         from scores: [String: Double],
@@ -274,7 +272,6 @@ actor SearchService {
     private func getPlannerDatestamps(
         startTime time: Date,
         endTime: Date? = nil,
-        query: PlannerSearchQuery,
         bounds: PlannerBounds,
         plannerDayCache: inout [String: DateInRegion],
         homeRegion: Region,

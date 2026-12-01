@@ -103,7 +103,7 @@ final class LocationService:
         print("ERROR LocationService:", error)
     }
 
-    // MARK: - Helper Functions
+    // MARK: - Helpers
 
     /// Runs every 10 minutes.
     private func scheduleRefresh() {

@@ -5,6 +5,7 @@
 //  Created by Alex Green on 7/17/26.
 //
 
+import Foundation
 import SwiftData
 import SwiftDate
 import SwiftUI
@@ -44,5 +45,17 @@ class PlannerWeather {
             dayWeather.highTemperature.converted(to: .fahrenheit).value
         self.lowTemp =
             dayWeather.lowTemperature.converted(to: .fahrenheit).value
+    }
+}
+
+// MARK: - Extension Helpers
+
+extension PlannerWeather {
+    func syncWithDayWeather(_ dayWeather: DayWeather) {
+        symbolName = dayWeather.symbolName
+        condition = dayWeather.condition.description
+        highTemp = dayWeather.highTemperature.converted(to: .fahrenheit).value
+        lowTemp = dayWeather.lowTemperature.converted(to: .fahrenheit).value
+        fetchedAt = Date.now
     }
 }

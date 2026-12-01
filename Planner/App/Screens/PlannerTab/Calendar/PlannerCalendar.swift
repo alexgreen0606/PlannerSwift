@@ -114,3 +114,11 @@ struct PlannerCalendarView: View {
         )
     }
 }
+
+// MARK: - Week ID
+
+/// Identifies a week row as a scroll target.
+private struct CalendarWeekID: Hashable {
+    let monthOffset: Int
+    let week: Int
+}

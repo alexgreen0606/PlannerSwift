@@ -25,7 +25,6 @@ struct PlannerLoaderView<Content: View>: View {
         )
     }
 
-    @Environment(\.modelContext) private var modelContext
 
     @Query private var planners: [Planner]
 
