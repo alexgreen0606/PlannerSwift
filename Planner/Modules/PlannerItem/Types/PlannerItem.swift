@@ -8,13 +8,15 @@
 import EventKit
 import Foundation
 
-/// The in-memory row model shared by Planner-owned and EventKit-owned events.
+/// The in-memory row model shared by Planner-owned events, EventKit-owned events, and
+/// generated routine event occurrences.
 struct PlannerItem: ListItem {
     typealias Draft = PlannerItemDraft
 
     enum Source {
         case plannerEvent(PlannerEvent)
         case ekEvent(event: EKEvent, state: EkEventPlannerState?)
+        case routineEvent(RoutineEventOccurrence)
     }
 
     let id: PlannerItemID
@@ -36,6 +38,14 @@ struct PlannerItem: ListItem {
         self.id = .ekEvent(identity)
         self.source = .ekEvent(event: ekEvent, state: state)
     }
+
+    init(routineEventOccurrence occurrence: RoutineEventOccurrence) {
+        self.id = .routineEvent(
+            seriesId: occurrence.series.stableId,
+            originDatestamp: occurrence.originDatestamp
+        )
+        self.source = .routineEvent(occurrence)
+    }
 }
 
 // MARK: - Extension Helpers
@@ -47,6 +57,8 @@ extension PlannerItem {
             event.title
         case .ekEvent(let event, state: _):
             event.title ?? ""
+        case .routineEvent(let occurrence):
+            occurrence.title
         }
     }
 
@@ -56,6 +68,8 @@ extension PlannerItem {
             event.notes
         case .ekEvent(let event, state: _):
             event.notes ?? ""
+        case .routineEvent(let occurrence):
+            occurrence.notes
         }
     }
 
@@ -65,6 +79,8 @@ extension PlannerItem {
             event.time
         case .ekEvent(let event, state: _):
             event.startDate
+        case .routineEvent(let occurrence):
+            occurrence.time
         }
     }
 
@@ -74,6 +90,8 @@ extension PlannerItem {
             event.sortDate
         case .ekEvent(event: let ekEvent, let state):
             state?.sortDate ?? ekEvent.startDate
+        case .routineEvent(let occurrence):
+            occurrence.sortDate
         }
     }
 
@@ -83,12 +101,35 @@ extension PlannerItem {
             event.isCompleted
         case .ekEvent(event: _, let state):
             state?.isCompleted ?? false
+        case .routineEvent(let occurrence):
+            occurrence.isCompleted
+        }
+    }
+
+    /// Flagging is Planner-only data. Calendar events don't support it.
+    var supportsFlagging: Bool {
+        switch source {
+        case .plannerEvent, .routineEvent:
+            true
+        case .ekEvent:
+            false
+        }
+    }
+
+    var isFlagged: Bool {
+        switch source {
+        case .plannerEvent(let event):
+            event.isFlagged
+        case .ekEvent:
+            false
+        case .routineEvent(let occurrence):
+            occurrence.isFlagged
         }
     }
 
     var allowsEditing: Bool {
         switch source {
-        case .plannerEvent:
+        case .plannerEvent, .routineEvent:
             true
         case .ekEvent(let event, state: _):
             event.calendar.allowsContentModifications
@@ -97,7 +138,7 @@ extension PlannerItem {
 
     var isCalendarEvent: Bool {
         switch source {
-        case .plannerEvent:
+        case .plannerEvent, .routineEvent:
             false
         case .ekEvent:
             true
@@ -129,13 +170,22 @@ extension PlannerItem {
 
         return nil
     }
+
+    var routineEventOccurrence: RoutineEventOccurrence? {
+        if case .routineEvent(let occurrence) = source {
+            return occurrence
+        }
+
+        return nil
+    }
 }
 
 // MARK: - Draft
 
 /// An in-memory editing buffer for a `PlannerItem`.
 ///
-/// `PlannerItem` is a lightweight struct that wraps either a `PlannerEvent` or an `EKEvent`,
+/// `PlannerItem` is a lightweight struct that wraps a `PlannerEvent`, an `EKEvent`, or a routine
+/// event occurrence.
 ///  Drafts are owned by `ListEngine` (keyed by `PlannerItemID`) so they survive row
 ///  re-creation while editing.
 @Observable
@@ -157,10 +207,16 @@ final class PlannerItemDraft: ListItemDraft {
         case .ekEvent(let event, state: _):
             title = event.title ?? ""
             isFlagged = false
+
+        case .routineEvent(let occurrence):
+            title = occurrence.title
+            isFlagged = occurrence.isFlagged
         }
     }
 
     /// Updates the item to match this draft.
+    ///
+    /// Note: Routine event occurrences are only customized when their title changes.
     ///
     /// Note: Calendar events are only mutated in memory. Persisting the change to the
     /// `EKEventStore` is the responsibility of the list's `onCommitItem` handler.
@@ -177,6 +233,13 @@ final class PlannerItemDraft: ListItemDraft {
 
             if event.title != trimmedTitle {
                 event.title = trimmedTitle
+            }
+
+        case .routineEvent(let occurrence):
+            commitRoutineEventTitle(trimmedTitle, to: occurrence)
+
+            if isFlagged != occurrence.isFlagged {
+                occurrence.ensureState().isFlagged = isFlagged
             }
         }
     }
@@ -195,6 +258,18 @@ final class PlannerItemDraft: ListItemDraft {
             if event.title != trimmedTitle {
                 event.title = trimmedTitle
             }
+
+        case .routineEvent(let occurrence):
+            commitRoutineEventTitle(trimmedTitle, to: occurrence)
         }
+    }
+
+    private func commitRoutineEventTitle(
+        _ trimmedTitle: String,
+        to occurrence: RoutineEventOccurrence
+    ) {
+        guard trimmedTitle != occurrence.title else { return }
+
+        occurrence.ensureCustomizedState().title = trimmedTitle
     }
 }

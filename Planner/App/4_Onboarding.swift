@@ -112,6 +112,14 @@ struct OnboardingView: View {
         .task {
             staggerMainActorInteraction(delay: 0.5) {
 
+                // Must run before flagged events are carried over, so migrated flagged routine
+                // events are carried too. Must also run before the calendar migration, so
+                // calendar-linked routine copies are detached first.
+                modelContext.migrateLegacyRoutines(
+                    todayStartOfDay: todayService.todayStartOfDay,
+                    settings: settings
+                )
+
                 // Ensure needed events are carried over.
                 modelContext.carryOverPastFlaggedPlannerEvents(
                     todayService: todayService,

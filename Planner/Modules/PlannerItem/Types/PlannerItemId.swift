@@ -11,6 +11,7 @@ import Foundation
 enum PlannerItemID: Hashable {
     case plannerEvent(UUID)
     case ekEvent(EkEventIdentity)
+    case routineEvent(seriesId: UUID, originDatestamp: String)
 
     /// A string form of the identity. Used for transitions and drag-and-drop.
     var stringValue: String {
@@ -28,6 +29,8 @@ enum PlannerItemID: Hashable {
                 identity.calendarIdentifier,
                 occurrence,
             ].joined(separator: "|")
+        case .routineEvent(let seriesId, let originDatestamp):
+            return "\(seriesId.uuidString)|\(originDatestamp)"
         }
     }
 }

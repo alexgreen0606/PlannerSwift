@@ -213,7 +213,7 @@ struct PlannerRootView: View {
         var icons = ["info"]
 
         // Flagging is Planner-only data. Calendar events don't support it.
-        if plannerEngine.activeEditor?.item.plannerEvent != nil {
+        if plannerEngine.activeEditor?.item.supportsFlagging == true {
             icons.append(
                 plannerEngine.activeEditor?.draft.isFlagged == true
                     ? "flag.fill" : "flag"

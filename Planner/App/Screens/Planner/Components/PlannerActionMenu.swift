@@ -18,7 +18,6 @@ struct PlannerActionMenuView: View {
     @EnvironmentObject private var plannerEngine: ListEngine<PlannerItem>
     @EnvironmentObject private var calendarService: CalendarService
     @EnvironmentObject private var todayService: TodayService
-    @EnvironmentObject private var plannerService: PlannerService
 
     @State private var showDeleteCompletedConfirmation = false
 
@@ -147,9 +146,6 @@ struct PlannerActionMenuView: View {
     }
 
     private func toggleRoutineExclusion() {
-        modelContext.togglePlannerRoutineExclusion(
-            for: planner,
-            plannerService: plannerService
-        )
+        modelContext.togglePlannerRoutineExclusion(for: planner)
     }
 }

@@ -144,6 +144,24 @@ extension ModelContext {
             guard ekEvent.hasChanges,
                 ekEventStore.attemptUpdateEvent(ekEvent)
             else { return }
+
+        case .routineEvent(let occurrence):
+            let datestamps = handleRoutineEventOccurrenceChange(
+                occurrence,
+                in: planner,
+                startOfDay: startOfDay,
+                plannerLocation: plannerLocation,
+                todayService: todayService,
+                settings: settings
+            )
+
+            showCarriedOverToastIfMoved(
+                datestamps: datestamps,
+                sourceDatestamp: planner.datestamp,
+                todaystamp: todaystamp,
+                showToast: showToast,
+                plannerCoverStore: plannerCoverStore
+            )
         }
     }
 
@@ -233,6 +251,16 @@ extension ModelContext {
             deleteEkEventPlannerState(for: ekEvent, existing: state)
 
             return true
+
+        case .routineEvent(let occurrence):
+            return shiftRoutineEventOccurrence(
+                occurrence,
+                days: days,
+                sourceDatestamp: sourceDatestamp,
+                destinationDatestamp: destinationDatestamp,
+                todayStartOfDay: todayStartOfDay,
+                settings: settings
+            )
         }
     }
 
@@ -248,6 +276,9 @@ extension ModelContext {
                 existing: state,
                 sortDate: sortDate
             ).sortDate = sortDate
+
+        case .routineEvent(let occurrence):
+            occurrence.ensureState(sortDate: sortDate).sortDate = sortDate
         }
     }
 
@@ -272,6 +303,10 @@ extension ModelContext {
             }
 
             deleteEkEventPlannerState(for: ekEvent, existing: state)
+
+        case .routineEvent(let occurrence):
+            // The occurrence is only removed from its planner. The routine is unaffected.
+            removeRoutineEventOccurrence(occurrence)
         }
 
         guard !skipSave else { return }

@@ -80,6 +80,9 @@ struct CalendarEventFormView: View {
                         for: ekEvent,
                         existing: state
                     )
+
+                case .routineEvent(let occurrence):
+                    modelContext.removeRoutineEventOccurrence(occurrence)
                 }
 
                 modelContext.safeSave(
@@ -97,6 +100,9 @@ struct CalendarEventFormView: View {
                     for: ekEvent,
                     existing: state
                 )
+
+            case .routineEvent(let occurrence):
+                modelContext.removeRoutineEventOccurrence(occurrence)
             }
 
             modelContext.safeSave("CalendarEventForm handleCompletion deleted")
@@ -139,6 +145,25 @@ struct CalendarEventFormView: View {
 
                 state.sortDate = sortDate
                 state.isCompleted = isCompleted
+            }
+
+        case .routineEvent(let occurrence):
+            // MARK: Routine event occurrence moved into the calendar. Carry over its Planner-only data.
+            // The occurrence stays attached to its routine, hidden behind the calendar event.
+
+            let occurrenceState = occurrence.ensureState()
+
+            occurrenceState.ekEventExternalIdentifier =
+                savedEvent.calendarItemExternalIdentifier
+
+            if !savedEvent.isAllDay {
+                let state = modelContext.ensureEkEventPlannerState(
+                    for: savedEvent,
+                    sortDate: occurrenceState.sortDate
+                )
+
+                state.sortDate = occurrenceState.sortDate
+                state.isCompleted = occurrenceState.isCompleted
             }
 
         case .ekEvent(let sourceEkEvent, let state):

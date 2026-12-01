@@ -20,9 +20,7 @@ func deletePlannerItemConfig(
             type: "event",
             inForm: inForm
         ),
-        message: item.isCalendarEvent
-            ? "Event will be removed from your calendar. \(UI.GENERIC_DELETE_WARNING)"
-            : UI.GENERIC_DELETE_WARNING,
+        message: deleteSingleItemWarning(item: item),
         actions: [
             ConfirmationAction(
                 title: "Delete Event",
@@ -84,6 +82,17 @@ func bulkDeleteCompletedPlannerItemConfig(
 }
 
 // MARK: - Helpers
+
+private func deleteSingleItemWarning(item: PlannerItem) -> String {
+    switch item.source {
+    case .plannerEvent:
+        UI.GENERIC_DELETE_WARNING
+    case .ekEvent:
+        "Event will be removed from your calendar. \(UI.GENERIC_DELETE_WARNING)"
+    case .routineEvent:
+        "Event will be removed from this day. Your routine is unaffected. \(UI.GENERIC_DELETE_WARNING)"
+    }
+}
 
 private func deleteCategoryMessage(
     hasCalendarAccess: Bool

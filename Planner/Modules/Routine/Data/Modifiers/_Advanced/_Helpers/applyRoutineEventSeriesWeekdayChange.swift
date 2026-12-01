@@ -45,7 +45,7 @@ extension ModelContext {
 
             // Note: A placement is left behind when a weekday is removed. Reuse it.
             if let placement = series.placement(for: weekday) {
-                placement.sortDate = sortDate
+                placement.move(to: sortDate)
             } else {
                 _ = RoutineEventPlacement(
                     series: series,

@@ -9,7 +9,7 @@ import EventKit
 import SwiftData
 
 extension ListItemToggleState where Item == PlannerItem {
-    /// Toggles completion for both Planner-owned and EventKit-owned items.
+    /// Toggles completion for Planner-owned, EventKit-owned, and routine items.
     ///
     /// Timed calendar events receive an `EkEventPlannerState` as soon as their planner loads
     /// (see `ModelContext.placeNewEkEventItems`). As a fallback (e.g. a toggle before that state
@@ -36,6 +36,27 @@ extension ListItemToggleState where Item == PlannerItem {
                         for: ekEvent,
                         sortDate: item.sortDate
                     ).isCompleted = isCompleted
+                
+                case .routineEvent(let occurrence):
+                    // Completed occurrences keep their content, even if the routine changes later.
+                    let state =
+                        isCompleted
+                        ? occurrence.ensureCustomizedState()
+                        : occurrence.ensureState()
+
+                    state.isCompleted = isCompleted
+
+                    // An occurrence only customized to freeze it on completion becomes
+                    // generic again, so it follows the routine (and routine exclusion).
+                    if !isCompleted,
+                        let version = occurrence.version,
+                        state.customizedContentMatches(
+                            version,
+                            originStartOfDay: occurrence.originStartOfDay
+                        )
+                    {
+                        state.revertToRoutine()
+                    }
                 }
             }
         )

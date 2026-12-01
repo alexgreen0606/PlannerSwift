@@ -11,7 +11,7 @@ import SwiftDate
 import SwiftUI
 
 struct PlannerItemContext {
-    /// Planner-owned events and calendar events, merged and sorted by sortDate.
+    /// Planner-owned events, calendar events, and routine events, merged and sorted by sortDate.
     let sortedListItems: [PlannerItem]
     /// All-day and multi-day calendar events, read directly from EventKit and sorted by title.
     let sortedChipItems: [PlannerItem]
@@ -52,6 +52,7 @@ struct PlannerItemContextLoaderView<Content: View>: View {
 
     @Environment(\.modelContext) private var modelContext
     @EnvironmentObject private var calendarService: CalendarService
+    @EnvironmentObject private var todayService: TodayService
 
     @Query private var sortedPlannerEvents: [PlannerEvent]
 
@@ -92,25 +93,44 @@ struct PlannerItemContextLoaderView<Content: View>: View {
         EkEventPlannerStateLoaderView(
             ekEvents: ekEventLoader.sortedListEvents
         ) { ekEventItems in
-            let sortedListItems = mergeItems(ekEventItems)
-
-            content(
-                PlannerItemContext(
-                    sortedListItems: sortedListItems,
-                    sortedChipItems: chipItems,
-                    sortedBirthdayItems: ekEventLoader.sortedBirthdayItems
+            PlannerRoutineEventLoaderView(
+                planner: planner,
+                startOfDay: startOfDay
+            ) { routineEventItems in
+                let sortedListItems = mergeItems(
+                    ekEventItems + routineEventItems
                 )
-            )
-            .onChange(
-                of: unplacedEkEventItemIds(ekEventItems),
-                initial: true
-            ) { _, unplacedIds in
-                guard !unplacedIds.isEmpty else { return }
 
-                modelContext.placeNewEkEventItems(
-                    in: sortedListItems,
-                    startOfDay: startOfDay
+                content(
+                    PlannerItemContext(
+                        sortedListItems: sortedListItems,
+                        sortedChipItems: chipItems,
+                        sortedBirthdayItems: ekEventLoader.sortedBirthdayItems
+                    )
                 )
+                .onChange(
+                    of: unplacedEkEventItemIds(ekEventItems),
+                    initial: true
+                ) { _, unplacedIds in
+                    guard !unplacedIds.isEmpty else { return }
+
+                    modelContext.placeNewEkEventItems(
+                        in: sortedListItems,
+                        startOfDay: startOfDay
+                    )
+                }
+                .onChange(
+                    of: unplacedRoutineEventItemIds(routineEventItems),
+                    initial: true
+                ) { _, unplacedIds in
+                    guard !unplacedIds.isEmpty else { return }
+
+                    modelContext.placeRoutineEventItems(
+                        in: sortedListItems,
+                        startOfDay: startOfDay,
+                        todaystamp: todayService.todaystamp
+                    )
+                }
             }
         }
         .onChange(of: ekEventReloadKey) { _, _ in
@@ -129,11 +149,25 @@ struct PlannerItemContextLoaderView<Content: View>: View {
             .map(\.id)
     }
 
-    private func mergeItems(_ ekEventItems: [PlannerItem])
+    /// Routine event occurrences that don't have a `RoutineEventPlannerState` yet, or whose series
+    /// moved within its routine since they were placed.
+    private func unplacedRoutineEventItemIds(
+        _ routineEventItems: [PlannerItem]
+    ) -> [PlannerItemID] {
+        routineEventItems
+            .filter {
+                $0.routineEventOccurrence?.needsRoutinePlacement(
+                    todaystamp: todayService.todaystamp
+                ) ?? false
+            }
+            .map(\.id)
+    }
+
+    private func mergeItems(_ unownedItems: [PlannerItem])
         -> [PlannerItem]
     {
         (sortedOwnedPlannerEvents.map { PlannerItem(plannerEvent: $0) }
-            + ekEventItems)
+            + unownedItems)
             .sorted {
                 $0.sortDate < $1.sortDate
             }

@@ -23,6 +23,13 @@ final class RoutineEventPlacement {
     /// Controlled by drag-and-drop within the weekday's routine.
     var sortDate: Date = Date.now
 
+    /// Changes only when the series is deliberately positioned (created, dragged, or added to the
+    /// weekday), never when sort dates are respaced. Planner states compare it against
+    /// `RoutineEventPlannerState.placementMoveId` to follow routine moves.
+    ///
+    /// Note: Set through `move(to:)`.
+    var moveId: UUID = UUID()
+
     // MARK: Parent
     var series: RoutineEventSeries?
 

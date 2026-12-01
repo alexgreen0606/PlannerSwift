@@ -116,7 +116,6 @@ extension ModelContext {
         insertIfNeeded(trip)
         safeSave("ModelContext+Trip updateTrip")
 
-        plannerService.invalidateRoutines()
         plannerService.syncVisiblePlanners()
 
         // Re-search in case routine changes now match the search query.

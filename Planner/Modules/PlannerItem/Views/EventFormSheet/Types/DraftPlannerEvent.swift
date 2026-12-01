@@ -46,29 +46,30 @@ struct DraftPlannerEvent: PlannerEventLocationHelpers {
             hasTime = true
             self.ekEvent = ekEvent
 
+        } else if let time = plannerEvent.time {
+            date = time
+            hasTime = true
         } else {
-            if let time = plannerEvent.time {
-                date = time
-                hasTime = true
+            date = Self.defaultUntimedDate(planner: planner, settings: settings)
+        }
+    }
 
-            } else {
-                // Event is untimed. Default to a user-friendly time.
+    /// Builds a Planner draft from a routine event occurrence.
+    init(
+        routineEventOccurrence occurrence: RoutineEventOccurrence,
+        planner: Planner,
+        settings: Settings
+    ) {
+        title = occurrence.title
+        notes = occurrence.notes
+        location = occurrence.location
+        isFlagged = occurrence.isFlagged
 
-                let now = DateInRegion(Date(), region: .local)
-
-                let thisTimeOnPlannerDay =
-                    planner.startOfDay(settings: settings).dateBySet(
-                        hour: now.hour,
-                        min: 0,
-                        secs: 0
-                    ) ?? now
-
-                // Round the time down to the start of the hour.
-                date =
-                    thisTimeOnPlannerDay
-                    .dateAtStartOf(.hour)
-                    .date
-            }
+        if let time = occurrence.time {
+            date = time
+            hasTime = true
+        } else {
+            date = Self.defaultUntimedDate(planner: planner, settings: settings)
         }
     }
 
@@ -88,6 +89,27 @@ struct DraftPlannerEvent: PlannerEventLocationHelpers {
 // MARK: - Helper Extension
 
 extension DraftPlannerEvent {
+    /// A user-friendly time for an untimed event: the current hour on the planner's day.
+    fileprivate static func defaultUntimedDate(
+        planner: Planner,
+        settings: Settings
+    ) -> Date {
+        let now = DateInRegion(Date(), region: .local)
+
+        let thisTimeOnPlannerDay =
+            planner.startOfDay(settings: settings).dateBySet(
+                hour: now.hour,
+                min: 0,
+                secs: 0
+            ) ?? now
+
+        // Round the time down to the start of the hour.
+        return
+            thisTimeOnPlannerDay
+            .dateAtStartOf(.hour)
+            .date
+    }
+
     /// Applies this draft to a calendar event (used by "Add to Calendar").
     /// When `sourceEkEvent` is nil, a new calendar event is created.
     func makeEkEvent(

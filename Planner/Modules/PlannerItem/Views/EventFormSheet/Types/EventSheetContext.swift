@@ -51,6 +51,18 @@ struct EventSheetContext: Identifiable {
                 )
             )
 
+        case .routineEvent(let occurrence):
+            self.init(
+                item: item,
+                form: .planner(
+                    draft: DraftPlannerEvent(
+                        routineEventOccurrence: occurrence,
+                        planner: planner,
+                        settings: settings
+                    )
+                )
+            )
+
         case .ekEvent(let ekEvent, state: _):
             self.init(
                 item: item,

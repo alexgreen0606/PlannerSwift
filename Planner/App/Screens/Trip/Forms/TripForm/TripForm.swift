@@ -288,7 +288,6 @@ struct TripFormView: View {
         if let sourceTrip {
             modelContext.safeDelete(sourceTrip)
 
-            plannerService.invalidateRoutines()
             plannerService.syncVisiblePlanners()
 
             // Re-search in case routine changes now match the search query.

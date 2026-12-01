@@ -28,7 +28,7 @@ struct PlannerItemBottomAdornmentView: View {
     /// Note: Drafts outlive editing sessions and aren't synced by external edits (ex: the event form),
     /// so the draft is only trusted while this item is actively being edited.
     private var isFlagged: Bool {
-        guard let plannerEvent = item.plannerEvent else { return false }
+        guard item.supportsFlagging else { return false }
 
         if let activeEditor = listEngine.activeEditor,
             activeEditor.belongs(to: item.id)
@@ -36,7 +36,7 @@ struct PlannerItemBottomAdornmentView: View {
             return activeEditor.draft.isFlagged
         }
 
-        return plannerEvent.isFlagged
+        return item.isFlagged
     }
 
     private var eventLocation: Location? {
@@ -45,6 +45,8 @@ struct PlannerItemBottomAdornmentView: View {
             plannerEvent.location
         case .ekEvent(let ekEvent, state: _):
             ekEvent.location()
+        case .routineEvent(let occurrence):
+            occurrence.location
         }
     }
 
@@ -56,7 +58,9 @@ struct PlannerItemBottomAdornmentView: View {
                 from: time,
                 timeZone: plannerRegion.timeZone
             )
-        } else if let datestamp = item.plannerEvent?.datestamp {
+        } else if let datestamp = item.plannerEvent?.datestamp
+            ?? item.routineEventOccurrence?.datestamp
+        {
             // Untimed event: placed directly in its parent planner.
             return datestamp
         } else {

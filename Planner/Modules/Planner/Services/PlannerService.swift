@@ -55,14 +55,8 @@ class PlannerService: ObservableObject {
 
     @AppStorage("lastRefresh") private var lastRefresh: Double = 0
 
-    /// Panner datestamps that have synced with their routine.
-    private var freshRoutineDatestamps: Set<String> = []
-
     /// Weather coordinate IDs that have synced with WeatherKit.
     private var freshWeatherCoordinateIds: Set<String> = []
-
-    /// Bypasses the "don't sync routines of past planners" rule.
-    private var forceSyncRoutineDatestamps: Set<String> = []
 
     @Published var expandedTripIds: Set<PersistentIdentifier> = []
 
@@ -182,25 +176,7 @@ class PlannerService: ObservableObject {
         guard settings.homeLocation != nil
         else { return }
 
-        let datestamp = planner.datestamp
         let startOfDay = planner.startOfDay(settings: settings)
-
-        // Sync routine.
-        if !freshRoutineDatestamps.contains(
-            datestamp
-        ) {
-            freshRoutineDatestamps.insert(datestamp)
-
-            modelContext.syncRoutine(
-                for: planner,
-                startOfDay: startOfDay,
-                todayStartOfDay: todayService.todayStartOfDay,
-                syncPast: forceSyncRoutineDatestamps.contains(datestamp),
-                ekEventStore: calendarService.ekEventStore
-            )
-
-            forceSyncRoutineDatestamps.remove(datestamp)
-        }
 
         // Sync weather for the planners coming up this week.
         if planner.datestamp.isNext7Days(todaystamp: todayService.todaystamp),
@@ -246,26 +222,13 @@ class PlannerService: ObservableObject {
     // MARK: - Refresh (invalidate and sync)
 
     func refresh() {
-        invalidateRoutines()
         invalidateWeather()
         syncVisiblePlanners()
-    }
-
-    func refreshPlannerRoutine(planner: Planner) {
-        let datestamp = planner.datestamp
-
-        freshRoutineDatestamps.remove(datestamp)
-        forceSyncRoutineDatestamps.insert(datestamp)
-        syncPlanner(planner)
     }
 
     // MARK: - Invalidation
 
     /// Note: Only invalidate when you expect external data to have changed (not when the window you are searching changes).
-
-    func invalidateRoutines() {
-        freshRoutineDatestamps = []
-    }
 
     private func invalidateWeather() {
         lastRefresh = Date.now.timeIntervalSince1970

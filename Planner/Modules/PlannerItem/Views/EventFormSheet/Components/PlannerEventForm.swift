@@ -138,6 +138,9 @@ struct PlannerEventFormView: View {
                             for: ekEvent,
                             existing: state
                         )
+
+                    case .routineEvent(let occurrence):
+                        modelContext.removeRoutineEventOccurrence(occurrence)
                     }
 
                     modelContext.safeSave(
@@ -355,6 +358,11 @@ struct PlannerEventFormView: View {
     // MARK: - Functions
 
     private func savePlannerEvent() {
+        if let occurrence = item.routineEventOccurrence {
+            saveRoutineEventOccurrence(occurrence)
+            return
+        }
+
         let sourcePlannerEvent: PlannerEvent?
 
         switch item.source {
@@ -375,6 +383,9 @@ struct PlannerEventFormView: View {
             )
 
             sourcePlannerEvent = nil
+
+        case .routineEvent:
+            return
         }
 
         let destinationDatestamps = modelContext.updatePlannerEvent(
@@ -383,6 +394,30 @@ struct PlannerEventFormView: View {
             destinationDatestamp: dateInRegion.datestamp,
             sourcePlanner: planner,
             timeZone: region.timeZone,
+            todayService: todayService,
+            settings: settings
+        )
+
+        dismiss()
+
+        showEventFormNotification(
+            destinationDatestamps: destinationDatestamps,
+            sourceDatestamp: planner.datestamp,
+            todayService: todayService,
+            plannerCoverStore: plannerCoverStore,
+            showToast: showToast
+        )
+    }
+
+    /// Routine event occurrences stay attached to their routine. They're customized instead of copied.
+    private func saveRoutineEventOccurrence(
+        _ occurrence: RoutineEventOccurrence
+    ) {
+        let destinationDatestamps = modelContext.updateRoutineEventOccurrence(
+            occurrence,
+            with: draftPlannerEvent,
+            destinationDatestamp: dateInRegion.datestamp,
+            sourcePlanner: planner,
             todayService: todayService,
             settings: settings
         )

@@ -90,9 +90,11 @@ extension ModelContext {
     ) {
         let movedItem = sortedItems[initialIndex]
 
-        movedItem.placement?.sortDate = generateRoutineEventItemSortDate(
-            at: targetIndex,
-            in: sortedItems
+        movedItem.placement?.move(
+            to: generateRoutineEventItemSortDate(
+                at: targetIndex,
+                in: sortedItems
+            )
         )
 
         safeSave("ModelContext+RoutineEventSeries moveRoutineEventItem")

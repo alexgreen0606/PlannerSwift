@@ -251,10 +251,7 @@ extension ModelContext {
     }
 
     @MainActor
-    func togglePlannerRoutineExclusion(
-        for planner: Planner,
-        plannerService: PlannerService
-    ) {
+    func togglePlannerRoutineExclusion(for planner: Planner) {
         planner.excludeRoutine = !planner.safeExcludeRoutine
 
         if let trip = planner.trip,
@@ -264,11 +261,7 @@ extension ModelContext {
             planner.excludeRoutine = nil
         }
 
+        // Note: Planners generate their routine events from the exclusion state. No sync is needed.
         safeSave("ModelContext+Planner togglePlannerRoutineExclusion")
-
-        // Sync the planner's routine.
-        plannerService.refreshPlannerRoutine(
-            planner: planner
-        )
     }
 }

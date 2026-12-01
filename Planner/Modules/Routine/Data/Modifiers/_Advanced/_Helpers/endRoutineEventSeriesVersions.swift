@@ -9,7 +9,7 @@ import SwiftData
 
 extension ModelContext {
     /// Ends the series as of today. Past days keep showing it. A series that never applied to a past
-    /// day is deleted outright.
+    /// day, and holds no past planner states, is deleted outright.
     @MainActor
     func endRoutineEventSeriesVersions(
         _ series: RoutineEventSeries,
@@ -33,7 +33,12 @@ extension ModelContext {
             $0.requiresSplit(toEditOn: todaystamp)
         }
 
-        guard !pastVersions.isEmpty else {
+        // Note: Migrated series hold their past occurrences as states, not versions.
+        let hasPastStates = series.safePlannerStates.contains {
+            $0.originDatestamp < todaystamp
+        }
+
+        guard !pastVersions.isEmpty || hasPastStates else {
             // Note: Cascades to the versions and placements.
             delete(series)
             return externalCalendarIds

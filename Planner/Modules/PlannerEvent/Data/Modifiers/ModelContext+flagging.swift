@@ -37,6 +37,11 @@ extension ModelContext {
             sortedListEvents.insert(plannerEvent, at: 0)
         }
 
+        carryOverPastFlaggedRoutineEventPlannerStates(
+            todayStartOfDay: todayStartOfDay,
+            topSortDate: sortedListEvents.first?.sortDate
+        )
+
         safeSave("ModelContext+flagging carryOverPastFlaggedPlannerEvents")
     }
 

@@ -33,13 +33,19 @@ final class RoutineEventPlannerState {
     /// survives the series.
     ///
     /// Note: May be nil if the series was deleted, or hasn't been delivered by CloudKit yet.
-    /// A state without a series should only be shown when it is customized.
+    /// A state without a series is not shown. A series is only deleted when it never applied to
+    /// a past day, and its upcoming states are deleted with it.
     var series: RoutineEventSeries?
 
     // MARK: - Planner State
 
     /// Controlled by drag-and-drop. No relation to the occurrence's time.
     var sortDate: Date = Date.now
+
+    /// The series' routine `RoutineEventPlacement.moveId` when the occurrence was last placed.
+    /// When the series is moved within its routine, the IDs differ and the occurrence is placed again
+    /// near its routine siblings (see `needsRoutinePlacement`).
+    var placementMoveId: UUID?
 
     var isCompleted: Bool = false
     var isFlagged: Bool = false
