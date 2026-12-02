@@ -43,6 +43,8 @@ final class PlannerListService: ObservableObject {
             text: "",
             calendarIds: []
         )
+
+        observeHiddenCalendars()
     }
 
     @Published var draftQuery: PlannerSearchQuery
@@ -52,6 +54,9 @@ final class PlannerListService: ObservableObject {
     /// Incremented to scroll the calendar back to the current month.
     /// Note: The calendar tracks its scroll position locally, so scrolling never publishes here.
     @Published private(set) var scrollToTodayCount = 0
+
+    /// The search in flight, if any. A new load cancels the previous one so stale results never land.
+    private(set) var searchTask: Task<Void, Never>?
 
     func scrollToToday() {
         scrollToTodayCount += 1
@@ -69,6 +74,9 @@ final class PlannerListService: ObservableObject {
         else { return }
 
         // No search params exist. Default the planner list and exit.
+        searchTask?.cancel()
+        searchTask = nil
+
         guard !draftQuery.isDefault
         else {
             plannerListContext = PlannerListContext(
@@ -82,13 +90,13 @@ final class PlannerListService: ObservableObject {
 
         modelContext.safeSave("PlannerListService loadPlannerList")
 
-        Task {
+        searchTask = Task {
             let searchResults = await searchService.search(
                 query: draftQuery,
                 plannerBounds: todayService.searchBounds,
                 todaystamp: todayService.todaystamp,
                 visibleCalendars: calendarService.sortedVisibleCalendars,
-                ekEventStore: calendarService.ekEventStore,
+                calendarStore: calendarService.calendarStore,
                 settings: settings
             )
 
@@ -101,6 +109,31 @@ final class PlannerListService: ObservableObject {
                     query: draftQuery
                 )
             }
+        }
+    }
+
+    // MARK: - Hidden Calendars
+
+    /// Re-runs the active search whenever a calendar is shown or hidden in Settings, so the results
+    /// only ever include events from visible calendars.
+    private func observeHiddenCalendars() {
+        withObservationTracking {
+            _ = settings.hiddenCalendarIds
+        } onChange: { [weak self] in
+            // Note: Fires before the new value is set. Hop to the next main actor turn to read it.
+            Task { @MainActor [weak self] in
+                self?.handleHiddenCalendarsChange()
+                self?.observeHiddenCalendars()
+            }
+        }
+    }
+
+    private func handleHiddenCalendarsChange() {
+        // A hidden calendar can't stay in the filter, since the filter menu no longer lists it.
+        draftQuery.calendarIds.subtract(settings.hiddenCalendarIds)
+
+        if activeQuery != nil {
+            loadPlannerList()
         }
     }
 }

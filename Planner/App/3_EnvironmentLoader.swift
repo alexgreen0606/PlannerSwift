@@ -5,6 +5,7 @@
 //  Created by Alex Green on 7/15/26.
 //
 
+import Combine
 import SwiftData
 import SwiftUI
 
@@ -17,46 +18,19 @@ struct EnvironmentLoaderView: View {
     ) {
         self.settings = settings
 
-        let calendarService = CalendarService(settings: settings)
-        let todayService = TodayService(
-            settings: settings,
-            modelContext: modelContext
-        )
-        let plannerCoverStore = PlannerCoverStore(settings: settings)
-
-        self._plannerListService = StateObject(
-            wrappedValue: PlannerListService(
+        // Note: The autoclosure only runs once, so the services are built a single time even though
+        // this init re-runs whenever `Settings` changes.
+        self._services = StateObject(
+            wrappedValue: AppServices(
                 modelContext: modelContext,
-                calendarService: calendarService,
-                todayService: todayService,
                 settings: settings
             )
-        )
-
-        self._plannerWeatherService = StateObject(
-            wrappedValue: PlannerWeatherService(modelContext: modelContext)
-        )
-        
-        self._plannerCoverStore = StateObject(
-            wrappedValue: plannerCoverStore
-        )
-        
-        self._calendarService = StateObject(
-            wrappedValue: calendarService
-        )
-        
-        self._todayService = StateObject(
-            wrappedValue: todayService
         )
     }
 
     @EnvironmentObject private var locationService: LocationService
 
-    @StateObject private var plannerCoverStore: PlannerCoverStore
-    @StateObject private var calendarService: CalendarService
-    @StateObject private var todayService: TodayService
-    @StateObject private var plannerListService: PlannerListService
-    @StateObject private var plannerWeatherService: PlannerWeatherService
+    @StateObject private var services: AppServices
 
     // MARK: - Body
 
@@ -65,10 +39,41 @@ struct EnvironmentLoaderView: View {
             locationService: locationService,
             settings: settings
         )
-        .environmentObject(plannerCoverStore)
-        .environmentObject(calendarService)
-        .environmentObject(todayService)
-        .environmentObject(plannerListService)
-        .environmentObject(plannerWeatherService)
+        .environmentObject(services.plannerCoverStore)
+        .environmentObject(services.calendarService)
+        .environmentObject(services.todayService)
+        .environmentObject(services.plannerListService)
+        .environmentObject(services.plannerWeatherService)
+    }
+}
+
+// MARK: - App Services
+
+/// Builds the app's services together, since some depend on others.
+/// Note: Never publishes. Views observe each service directly through the environment.
+@MainActor
+private final class AppServices: ObservableObject {
+    let plannerCoverStore: PlannerCoverStore
+    let calendarService: CalendarService
+    let todayService: TodayService
+    let plannerListService: PlannerListService
+    let plannerWeatherService: PlannerWeatherService
+
+    init(modelContext: ModelContext, settings: Settings) {
+        calendarService = CalendarService(settings: settings)
+        todayService = TodayService(
+            settings: settings,
+            modelContext: modelContext
+        )
+        plannerCoverStore = PlannerCoverStore(settings: settings)
+        plannerListService = PlannerListService(
+            modelContext: modelContext,
+            calendarService: calendarService,
+            todayService: todayService,
+            settings: settings
+        )
+        plannerWeatherService = PlannerWeatherService(
+            modelContext: modelContext
+        )
     }
 }

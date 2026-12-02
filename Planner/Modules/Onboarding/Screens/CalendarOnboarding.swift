@@ -98,16 +98,16 @@ struct CalendarOnboardingView: View {
     // MARK: - Functions
 
     private func requestAccess() {
-        calendarService.ekEventStore.requestFullAccessToEvents { granted, _ in
-            Task { @MainActor in
-                if !granted {
-                    screens.removeAll(
-                        where: { $0 == OnboardingScreen.contacts }
-                    )
-                }
+        Task {
+            let granted = await calendarService.requestCalendarAccess()
 
-                openNextScreen()
+            if !granted {
+                screens.removeAll(
+                    where: { $0 == OnboardingScreen.contacts }
+                )
             }
+
+            openNextScreen()
         }
     }
 }

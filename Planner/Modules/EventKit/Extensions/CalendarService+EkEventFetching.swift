@@ -16,44 +16,24 @@ extension CalendarService {
     // MARK: - Calendars
 
     /// The calendars to read events from.
-    /// Note: `CalendarService` loads its calendars shortly after launch. Until then, read them directly
-    /// from the event store so calendar events render in the same frame as Planner events.
     func visibleCalendars(settings: Settings) -> [EKCalendar] {
         guard hasCalendarAccess == true else { return [] }
 
-        guard sortedCalendars.isEmpty else {
-            return sortedVisibleCalendars
-        }
-
-        return ekEventStore.calendars(for: .event)
-            .filter {
-                !settings.isCalendarHidden(calendarId: $0.calendarIdentifier)
-            }
+        return sortedVisibleCalendars
     }
 
     // MARK: - Events
 
     /// Every event in the visible calendars that overlaps the range.
     func fetchEkEvents(in range: DateInterval, settings: Settings) -> [EKEvent] {
-        let calendars = visibleCalendars(settings: settings)
-
-        // Note: Passing an empty array to the predicate would search all calendars.
-        guard !calendars.isEmpty else { return [] }
-
-        return ekEventStore.events(
-            matching: ekEventStore.predicateForEvents(
-                withStart: range.start,
-                end: range.end,
-                calendars: calendars
-            )
+        calendarStore.events(
+            in: range,
+            calendars: visibleCalendars(settings: settings)
         )
     }
 
     /// Changes when the range moves and/or when the visible calendars change.
     /// Views observe this to know when to reload, since neither change posts `EKEventStoreChanged`.
-    ///
-    /// Note: Uses the same calendars as the fetch, so the key is already stable on the first render
-    /// and doesn't trigger a reload when `CalendarService` finishes loading.
     func ekEventReloadKey(range: DateInterval?, settings: Settings) -> String {
         let calendarIds = visibleCalendars(settings: settings)
             .map(\.calendarIdentifier)

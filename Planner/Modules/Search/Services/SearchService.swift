@@ -18,7 +18,7 @@ actor SearchService {
         plannerBounds: PlannerBounds,
         todaystamp: String,
         visibleCalendars: [EKCalendar],
-        ekEventStore: EKEventStore,
+        calendarStore: CalendarStore,
         settings: Settings
     )
         -> /// Maps years to lists of planner datestamps that contain data matching the query.
@@ -68,7 +68,7 @@ actor SearchService {
                 scores: &scores,
                 plannerDayCache: &plannerDayCache,
                 visibleCalendars: visibleCalendars,
-                ekEventStore: ekEventStore,
+                calendarStore: calendarStore,
                 settings: settings
             )
 
@@ -193,15 +193,15 @@ actor SearchService {
         scores: inout [String: Double],
         plannerDayCache: inout [String: DateInRegion],
         visibleCalendars: [EKCalendar],
-        ekEventStore: EKEventStore,
+        calendarStore: CalendarStore,
         settings: Settings
     ) throws {
-        let filteredEkEvents = ekEventStore.events(
-            matching: ekEventStore.predicateForEvents(
-                withStart: bounds.minStartOfDay.date,
-                end: bounds.endOfBounds,
-                calendars: visibleCalendars
-            )
+        let filteredEkEvents = calendarStore.events(
+            in: DateInterval(
+                start: bounds.minStartOfDay.date,
+                end: bounds.endOfBounds
+            ),
+            calendars: visibleCalendars
         )
 
         for ekEvent in filteredEkEvents {

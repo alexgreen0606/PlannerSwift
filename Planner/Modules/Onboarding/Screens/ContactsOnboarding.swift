@@ -14,7 +14,7 @@ struct ContactsOnboardingView: View {
 
     private let BIRTHDAY_CHIP_SCALE = 1.3
 
-    private let contactsStore = CNContactStore()
+    @EnvironmentObject private var calendarService: CalendarService
 
     @State private var visibleChips: Int = 0
 
@@ -93,7 +93,8 @@ struct ContactsOnboardingView: View {
     // MARK: - Functions
 
     private func requestAccess() {
-        contactsStore.requestAccess(for: .contacts) { _, _ in
+        Task {
+            await calendarService.requestContactsAccess()
             openNextScreen()
         }
     }

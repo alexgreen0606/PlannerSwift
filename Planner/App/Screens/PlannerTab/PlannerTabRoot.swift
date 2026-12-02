@@ -14,7 +14,6 @@ struct PlannerTabRootView: View {
 
     @AppStorage("plannerTabMode") private var mode: PlannerTabMode = .list
 
-    @EnvironmentObject private var calendarService: CalendarService
     @EnvironmentObject private var locationService: LocationService
     @EnvironmentObject private var plannerListService: PlannerListService
     @EnvironmentObject private var plannerWeatherService: PlannerWeatherService
@@ -103,7 +102,6 @@ struct PlannerTabRootView: View {
 
     /// Mirrors the planner list's pull-to-refresh.
     private func refresh() {
-        calendarService.loadCalendars()
         locationService.loadDeviceLocation()
         plannerWeatherService.refresh()
         plannerListService.loadPlannerList()

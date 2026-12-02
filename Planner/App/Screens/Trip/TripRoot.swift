@@ -17,7 +17,6 @@ struct TripRootView: View {
         .blue
 
 
-    @EnvironmentObject private var calendarService: CalendarService
     @EnvironmentObject private var todayService: TodayService
     @EnvironmentObject private var locationService: LocationService
     @EnvironmentObject private var plannerListService: PlannerListService
@@ -45,7 +44,6 @@ struct TripRootView: View {
                     }
                     .listStyle(.plain)
                     .refreshable {
-                        calendarService.loadCalendars()
                         locationService.loadDeviceLocation()
                         plannerWeatherService.refresh()
                         plannerListService.loadPlannerList()

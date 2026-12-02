@@ -13,7 +13,6 @@ struct PlannerListView: View {
     let settings: Settings
     let namespace: Namespace.ID
 
-    @EnvironmentObject private var calendarService: CalendarService
     @EnvironmentObject private var todayService: TodayService
     @EnvironmentObject private var locationService: LocationService
     @EnvironmentObject private var plannerListService: PlannerListService
@@ -82,7 +81,6 @@ struct PlannerListView: View {
             }
             .listStyle(.plain)
             .refreshable {
-                calendarService.loadCalendars()
                 locationService.loadDeviceLocation()
                 plannerWeatherService.refresh()
                 plannerListService.loadPlannerList()

@@ -100,89 +100,46 @@ struct OnboardingView: View {
             }
         }
 
-        // MARK: App Setup
+        // MARK: App Launch
 
         .task {
-            staggerMainActorInteraction(delay: 0.5) {
+            // Let the first frame render before doing heavy storage work.
+            try? await Task.sleep(for: .seconds(0.5))
 
-                // Must run before flagged events are carried over, so migrated flagged routine
-                // events are carried too. Must also run before the calendar migration, so
-                // calendar-linked routine copies are detached first.
-                modelContext.migrateLegacyRoutines(
-                    todayStartOfDay: todayService.todayStartOfDay,
-                    settings: settings
-                )
-
-                // Ensure needed events are carried over.
-                modelContext.carryOverPastFlaggedPlannerEvents(
-                    todayService: todayService
-                )
-
-                // Build the initial UI.
-                if !calendarService.isOnboardingCalendars {
-                    calendarService.loadCalendars()
-
-                    // Must run before the planners load, so the migrated states keep their order.
-                    modelContext.migrateLegacyEkEventPlannerEvents(
-                        ekEventStore: calendarService.ekEventStore
-                    )
-                }
-
-                // Update the app icon to match the theme settings.
-                if appColorScheme == .system {
-                    syncAppIconWithSettings(
-                        accentColor: accentColor,
-                        systemColorScheme: systemColorScheme
-                    )
-                }
-
-                // Ensure the root folder exists.
-                modelContext.ensureRootFolder()
-
-                // Clean stale storage data.
-                cleanseStorage()
-            }
+            // Order matters — each step relies on the one before it.
+            migrateLegacyRoutines()
+            carryOverFlaggedEvents()
+            migrateLegacyEkEvents()
+            syncAppIconIfNeeded()
+            modelContext.ensureRootFolder()
+            cleanseStorage()
         }
 
-        // MARK: Refresh external data when app focuses.
-
+        // MARK: App Foregrounded
+        
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active {
-                calendarService.loadCalendars()
+            guard phase == .active else { return }
 
-                if appColorScheme == .system {
-                    syncAppIconWithSettings(
-                        accentColor: accentColor,
-                        systemColorScheme: systemColorScheme
-                    )
-                }
+            calendarService.refreshAccess()
+            syncAppIconIfNeeded()
 
-                // Re-search if a query is set.
-                if plannerListService.activeQuery != nil {
-                    plannerListService.loadPlannerList()
-                }
+            // Re-search if a query is set.
+            if plannerListService.activeQuery != nil {
+                plannerListService.loadPlannerList()
             }
         }
 
-        // MARK: Initiate midnight actions.
+        // MARK: Midnight
 
         .onChange(of: todayService.todaystamp) { _, _ in
             plannerListService.loadPlannerList()
-
-            modelContext.carryOverPastFlaggedPlannerEvents(
-                todayService: todayService
-            )
+            carryOverFlaggedEvents()
         }
 
-        // MARK: Refresh calendars when calendar access changes.
+        // MARK: Calendar Access Changed
 
         .onChange(of: calendarService.hasCalendarAccess) { _, _ in
-            calendarService.loadCalendars()
-
-            // Must run before the planners load, so the migrated states keep their order.
-            modelContext.migrateLegacyEkEventPlannerEvents(
-                ekEventStore: calendarService.ekEventStore
-            )
+            migrateLegacyEkEvents()
         }
     }
 
@@ -242,6 +199,42 @@ struct OnboardingView: View {
         }
     }
 
+    // MARK: - Lifecycle Steps
+
+    /// Must run before flagged events are carried over, so migrated flagged routine events are
+    /// carried too. Must also run before the calendar migration, so calendar-linked routine
+    /// copies are detached first.
+    private func migrateLegacyRoutines() {
+        modelContext.migrateLegacyRoutines(
+            todayStartOfDay: todayService.todayStartOfDay,
+            settings: settings
+        )
+    }
+
+    private func carryOverFlaggedEvents() {
+        modelContext.carryOverPastFlaggedPlannerEvents(
+            todayService: todayService
+        )
+    }
+
+    /// Must run before the planners load, so the migrated states keep their order.
+    /// Note: Skips itself until full calendar access is granted.
+    private func migrateLegacyEkEvents() {
+        modelContext.migrateLegacyEkEventPlannerEvents(
+            ekEventStore: calendarService.ekEventStore
+        )
+    }
+
+    /// Keeps the app icon in sync with the system appearance.
+    private func syncAppIconIfNeeded() {
+        guard appColorScheme == .system else { return }
+
+        syncAppIconWithSettings(
+            accentColor: accentColor,
+            systemColorScheme: systemColorScheme
+        )
+    }
+
     /// Runs at most once a month.
     private func cleanseStorage() {
         guard lastCleansedMonthstamp != todayService.todaystamp.monthstamp
@@ -256,15 +249,5 @@ struct OnboardingView: View {
         )
 
         modelContext.safeSave("Onboarding cleanseStorage")
-    }
-
-    private func staggerMainActorInteraction(
-        delay: Double,
-        _ interaction: @escaping () -> Void
-    ) {
-        Task {
-            try? await Task.sleep(for: .seconds(delay))
-            interaction()
-        }
     }
 }

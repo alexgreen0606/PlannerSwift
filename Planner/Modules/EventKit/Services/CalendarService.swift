@@ -9,35 +9,56 @@ import Combine
 import Contacts
 import EventKit
 
+/// Owns calendar and contacts access, and keeps the calendar list live.
+///
+/// Calendars load on init and reload by themselves whenever the event store changes (calendars
+/// added, removed, renamed or recolored) or access changes, so callers never need to reload them.
 @MainActor
 final class CalendarService: ObservableObject {
     let settings: Settings
+    let calendarStore: CalendarStore
 
-    init(settings: Settings) {
-        self.settings = settings
-    }
-
-    private let eventStore = EKEventStore()
-    private let contactStore = CNContactStore()
-
+    @Published private var calendarAccess: EKAuthorizationStatus
+    @Published private var contactsAccess: CNAuthorizationStatus
     @Published private var calendarsById: [String: EKCalendar] = [:]
 
+    private var storeChangeObserver: AnyCancellable?
+
+    init(
+        settings: Settings,
+        calendarStore: CalendarStore = SystemCalendarStore()
+    ) {
+        self.settings = settings
+        self.calendarStore = calendarStore
+        self.calendarAccess = calendarStore.calendarAuthorization
+        self.contactsAccess = calendarStore.contactsAuthorization
+
+        loadCalendars()
+
+        storeChangeObserver = calendarStore.changes
+            .sink { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.loadCalendars()
+                }
+            }
+    }
+
     var ekEventStore: EKEventStore {
-        eventStore
+        calendarStore.ekEventStore
     }
 
     var cnContactStore: CNContactStore {
-        contactStore
+        calendarStore.cnContactStore
     }
 
-    var hasCalendarAccess: Bool? {
-        let access = EKEventStore.authorizationStatus(for: .event)
+    // MARK: - Access
 
-        if access == .notDetermined {
+    var hasCalendarAccess: Bool? {
+        if calendarAccess == .notDetermined {
             return nil
         }
 
-        return [.writeOnly, .fullAccess].contains(access)
+        return [.writeOnly, .fullAccess].contains(calendarAccess)
     }
 
     var hasContactsAccess: Bool? {
@@ -45,18 +66,46 @@ final class CalendarService: ObservableObject {
             return false
         }
 
-        let access = CNContactStore.authorizationStatus(for: .contacts)
-
-        if access == .notDetermined {
+        if contactsAccess == .notDetermined {
             return nil
         }
 
-        return access == .authorized
+        return contactsAccess == .authorized
     }
 
     var isOnboardingCalendars: Bool {
         hasCalendarAccess == nil || hasContactsAccess == nil
     }
+
+    /// Returns whether access was granted.
+    @discardableResult
+    func requestCalendarAccess() async -> Bool {
+        let granted = await calendarStore.requestCalendarAccess()
+        refreshAccess()
+        return granted
+    }
+
+    func requestContactsAccess() async {
+        await calendarStore.requestContactsAccess()
+        refreshAccess()
+    }
+
+    /// Re-reads access in case it changed in the Settings app while the app was in the background.
+    func refreshAccess() {
+        let newCalendarAccess = calendarStore.calendarAuthorization
+        let newContactsAccess = calendarStore.contactsAuthorization
+
+        if newContactsAccess != contactsAccess {
+            contactsAccess = newContactsAccess
+        }
+
+        guard newCalendarAccess != calendarAccess else { return }
+
+        calendarAccess = newCalendarAccess
+        loadCalendars()
+    }
+
+    // MARK: - Calendars
 
     var sortedCalendars: [EKCalendar] {
         calendarsById.values
@@ -73,21 +122,21 @@ final class CalendarService: ObservableObject {
             }
     }
 
-    func loadCalendars() {
+    private func loadCalendars() {
         guard hasCalendarAccess == true else {
-            calendarsById = [:]
+            if !calendarsById.isEmpty {
+                calendarsById = [:]
+            }
             return
         }
 
-        let calendars = eventStore.calendars(for: .event)
-
         var calendarMap: [String: EKCalendar] = [:]
 
-        for calendar in calendars {
+        for calendar in calendarStore.eventCalendars() {
             settings.ensureDefaultCalendarIcon(calendar: calendar)
             calendarMap[calendar.calendarIdentifier] = calendar
         }
 
-        self.calendarsById = calendarMap
+        calendarsById = calendarMap
     }
 }
