@@ -13,16 +13,49 @@ import SwiftUI
 extension ModelContext {
     // MARK: - DEDUPLICATION
 
+    /// Merges every planner for the datestamp into the oldest one.
+    @MainActor
+    func deduplicatePlanners(for datestamp: String) {
+        let planners: [Planner]
+
+        do {
+            planners = try fetch(
+                FetchDescriptor<Planner>(
+                    predicate: Planner.planners(datestamp: datestamp)
+                )
+            )
+        } catch {
+            assertionFailure(
+                "ERROR ModelContext+Planner deduplicatePlanners: \(error)"
+            )
+            return
+        }
+
+        guard planners.count > 1 else { return }
+
+        deduplicatePlanner(planners: planners)
+    }
+
     @MainActor
     private func deduplicatePlanner(
         planners: [Planner]
-    ) -> Planner? {
-        guard let merged = planners.first else {
-            return nil
+    ) {
+        let sortedPlanners = planners.sortedOldestFirst
+
+        guard let merged = sortedPlanners.first else {
+            return
         }
 
-        for planner in planners.dropFirst()
+        // Older copies merge first, so their values win any conflicts.
+        for planner in sortedPlanners.dropFirst()
         where planner.datestamp == merged.datestamp {
+            // Merge settings.
+            if merged.excludeRoutine == nil {
+                merged.excludeRoutine = planner.excludeRoutine
+            }
+
+            merged.showCompleted = merged.showCompleted || planner.showCompleted
+
             // Merge locations.
             if let location = planner.location, merged.location == nil {
                 merged.location = location
@@ -38,6 +71,13 @@ extension ModelContext {
             }
 
             // MARK: Legacy
+
+            // Merge legacy routines.
+            if let routine = planner.routine, merged.routine == nil {
+                merged.routine = routine
+                routine.planners.safeAppend(merged)
+                planner.routine = nil
+            }
 
             // Old approach: keeps legacy routine records (and their edited variants) on the surviving
             // planner, so `migrateLegacyRoutines` can still convert them. Remove along with
@@ -85,8 +125,6 @@ extension ModelContext {
         }
 
         safeSave("ModelContext+Planner deduplicatePlanner")
-
-        return merged
     }
 
     // MARK: - CREATE
@@ -119,58 +157,10 @@ extension ModelContext {
                 )
             )
 
-            return planners.first ?? createPlanner(for: datestamp)
+            // Note: Duplicates are merged by `PlannerLoaderView`.
+            return planners.survivor ?? createPlanner(for: datestamp)
         } catch {
             return createPlanner(for: datestamp)
-        }
-    }
-
-    @MainActor
-    func getBulkPlanners(
-        for datestamps: Set<String>
-    ) -> [Planner] {
-        do {
-            // Load in planners that already exist in storage.
-
-            let existingPlanners = try fetch(
-                FetchDescriptor<Planner>(
-                    predicate: Planner.planners(datestamps: datestamps)
-                )
-            )
-
-            // Deduplicate existing planners.
-
-            var allPlanners: [Planner] = []
-
-            let plannersByDatestamp = Dictionary(
-                grouping: existingPlanners,
-                by: \.datestamp
-            )
-
-            for planners in plannersByDatestamp.values {
-                if planners.count > 1 {
-                    if let planner = deduplicatePlanner(planners: planners) {
-                        allPlanners.append(planner)
-                    }
-                } else if let planner = planners.first {
-                    allPlanners.append(planner)
-                }
-            }
-
-            // Create new planners that don't exist yet.
-
-            let existingDatestamps = Set(plannersByDatestamp.keys)
-
-            for datestamp in datestamps.subtracting(existingDatestamps) {
-                allPlanners.append(
-                    createPlanner(for: datestamp, skipSave: true)
-                )
-            }
-
-            return allPlanners
-
-        } catch {
-            return []
         }
     }
 

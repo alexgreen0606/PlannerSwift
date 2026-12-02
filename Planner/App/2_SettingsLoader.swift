@@ -14,8 +14,9 @@ struct SettingsLoaderView: View {
 
     @Query private var plannerSettingsList: [Settings]
 
+    /// The same copy deduplication keeps, so merging rarely swaps the settings in use.
     private var settings: Settings? {
-        plannerSettingsList.first
+        plannerSettingsList.survivor
     }
 
     // MARK: - Body
@@ -27,12 +28,18 @@ struct SettingsLoaderView: View {
                     modelContext: modelContext,
                     settings: settings
                 )
+                // The services hold onto this copy. When an older copy syncs in and replaces it,
+                // rebuild them before the old copy is deleted out from under them.
+                .id(ObjectIdentifier(settings))
             }
         }
-        .task {
-            modelContext.ensureSettings(
-                settings: plannerSettingsList
-            )
+        .onChange(of: settings == nil, initial: true) { _, isMissing in
+            if isMissing {
+                modelContext.ensureSettings()
+            }
+        }
+        .deduplicating(count: plannerSettingsList.count) {
+            modelContext.deduplicateSettings()
         }
     }
 }

@@ -307,7 +307,7 @@ actor SearchService {
                 FetchDescriptor<Planner>(
                     predicate: Planner.planners(datestamp: datestamp)
                 )
-            ).first
+            ).survivor
 
             let plannerDay = datestamp.startOfDay(
                 in: planner?.region(settings: settings) ?? homeRegion

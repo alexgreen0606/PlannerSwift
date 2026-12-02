@@ -17,6 +17,9 @@ class Planner {
     /// Converts to the start of day (DateInRegion) based on the planner's time zone.
     var datestamp: String = ""
 
+    /// Used to pick which copy survives deduplication. See `Deduplicatable`.
+    var createdAt: Date = Date.distantPast
+
     var showCompleted: Bool = false
 
     /// When nil, it inherits from trip.
@@ -32,6 +35,7 @@ class Planner {
     init(datestamp: String, location: Location? = nil) {
         self.datestamp = datestamp
         self.location = location
+        self.createdAt = Date()
     }
 
     // MARK: - Legacy
@@ -51,6 +55,8 @@ class Planner {
     )
     var routineEventRecordContexts: [RoutineEventRecordContext]?
 }
+
+extension Planner: nonisolated Deduplicatable {}
 
 // MARK: - Extension Helpers
 

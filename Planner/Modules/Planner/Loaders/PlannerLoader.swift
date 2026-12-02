@@ -26,10 +26,13 @@ struct PlannerLoaderView<Content: View>: View {
     }
 
 
+    @Environment(\.modelContext) private var modelContext
+
     @Query private var planners: [Planner]
 
+    /// The same planner deduplication keeps, so merging never swaps the planner on screen.
     private var planner: Planner? {
-        planners.first
+        planners.survivor
     }
 
     // MARK: - Body
@@ -39,6 +42,9 @@ struct PlannerLoaderView<Content: View>: View {
             if let planner {
                 content(planner)
             }
+        }
+        .deduplicating(count: planners.count) {
+            modelContext.deduplicatePlanners(for: datestamp)
         }
     }
 }

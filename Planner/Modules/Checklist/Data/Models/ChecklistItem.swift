@@ -14,6 +14,9 @@ final class ChecklistItem: nonisolated ListItem {
 
     var stableId: UUID = UUID()
 
+    /// Used to pick which copy survives deduplication. See `Deduplicatable`.
+    var createdAt: Date = Date.distantPast
+
     var title: String = ""
     var type: ChecklistItemType = ChecklistItemType.checklist
     var color: ChecklistItemColor = ChecklistItemColor.cyan
@@ -56,6 +59,7 @@ final class ChecklistItem: nonisolated ListItem {
         self.type = type
         self.sortIndex = sortIndex
         self.parent = parent
+        self.createdAt = Date()
 
         parent?.items.safeAppend(self)
     }
@@ -79,8 +83,18 @@ final class ChecklistItem: nonisolated ListItem {
 
         self.sortIndex = sortIndex
         self.parent = parent
+        self.createdAt = Date()
 
         parent.items.safeAppend(self)
+    }
+}
+
+// MARK: - Deduplication
+
+extension ChecklistItem: nonisolated Deduplicatable {
+    /// Legacy root folders all share `Date.distantPast`, so fall back to the synced ID.
+    nonisolated var deduplicationTiebreaker: String {
+        stableId.uuidString
     }
 }
 

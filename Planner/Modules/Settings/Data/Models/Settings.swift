@@ -13,6 +13,9 @@ import SwiftUI
 @Model
 class Settings {
 
+    /// Used to pick which copy survives deduplication. See `Deduplicatable`.
+    var createdAt: Date = Date.distantPast
+
     /// Homepage rawValue
     var homepageRawValue: String = Homepage.thisWeek.rawValue
 
@@ -32,8 +35,12 @@ class Settings {
     /// Planners default to this location, else the current device location is used (not recommended).
     var homeLocation: Location?
 
-    init() {}
+    init() {
+        createdAt = Date()
+    }
 }
+
+extension Settings: nonisolated Deduplicatable {}
 
 // MARK: - Extension Helpers
 

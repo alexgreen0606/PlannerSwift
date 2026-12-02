@@ -33,20 +33,9 @@ final class TodayService: ObservableObject {
 
         next30Datestamps = getNext30Datestamps()
 
-        let todayPlanner = modelContext.getPlanner(
-            for: todaystamp
-        )
-
-        self.minPlanner = modelContext.getPlanner(
-            for: minDatestamp
-        )
-
-        self.maxPlanner = modelContext.getPlanner(
-            for: maxDatestamp
-        )
-
-        self.todayPlanner = todayPlanner
         self.todaystamp = todaystamp
+        self.minDatestamp = minDatestamp
+        self.maxDatestamp = maxDatestamp
 
         scheduleMidnightUpdate()
     }
@@ -63,9 +52,16 @@ final class TodayService: ObservableObject {
 
     private var timer: Timer?
 
-    private var todayPlanner: Planner
-    private var minPlanner: Planner
-    private var maxPlanner: Planner
+    private var minDatestamp: String
+    private var maxDatestamp: String
+
+    /// Planners keyed by datestamp. A cached planner can be deleted when a duplicate merges it away,
+    /// so each read checks that it's still alive.
+    private var plannerCache: [String: Planner] = [:]
+
+    private var todayPlanner: Planner { planner(for: todaystamp) }
+    private var minPlanner: Planner { planner(for: minDatestamp) }
+    private var maxPlanner: Planner { planner(for: maxDatestamp) }
 
     @Published private(set) var todaystamp: String
 
@@ -161,8 +157,6 @@ final class TodayService: ObservableObject {
 
         todaystamp = Self.makeTodaystamp()
 
-        todayPlanner = modelContext.getPlanner(for: todaystamp)
-
         if monthstamp != previousMonthstamp {
             CalendarDatestampCache.shared.update(
                 currentMonthstamp: monthstamp
@@ -171,19 +165,26 @@ final class TodayService: ObservableObject {
 
         next30Datestamps = getNext30Datestamps()
 
-        let (minDatestamp, maxDatestamp) = Self.plannerBounds(
+        (minDatestamp, maxDatestamp) = Self.plannerBounds(
             around: todaystamp
         )
 
-        minPlanner = modelContext.getPlanner(
-            for: minDatestamp
-        )
-
-        maxPlanner = modelContext.getPlanner(
-            for: maxDatestamp
-        )
+        plannerCache.removeAll()
 
         scheduleMidnightUpdate()
+    }
+
+    private func planner(for datestamp: String) -> Planner {
+        if let cached = plannerCache[datestamp],
+            !cached.isDeleted,
+            cached.modelContext != nil
+        {
+            return cached
+        }
+
+        let planner = modelContext.getPlanner(for: datestamp)
+        plannerCache[datestamp] = planner
+        return planner
     }
 }
 

@@ -49,7 +49,10 @@ struct CalendarMonthLoaderView<Content: View>: View {
     private var days: [CalendarDay?] {
         let plannersByDatestamp = Dictionary(
             planners.map { ($0.datestamp, $0) },
-            uniquingKeysWith: { first, _ in first }
+            // Match the planner deduplication keeps.
+            uniquingKeysWith: { first, second in
+                [first, second].survivor ?? first
+            }
         )
 
         let homeRegion = settings.homeRegion

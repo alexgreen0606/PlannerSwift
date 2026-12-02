@@ -24,7 +24,9 @@ extension ChecklistItem {
         }
     }
 
-    static var rootFolders: Predicate<ChecklistItem> = #Predicate<ChecklistItem>
+    /// Every parentless item: the root folder, plus any duplicates or orphans awaiting deduplication.
+    /// Use `survivor` on the folders to pick the root.
+    static var parentlessItems: Predicate<ChecklistItem> = #Predicate<ChecklistItem>
     {
         $0.parent == nil
     }

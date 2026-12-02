@@ -13,31 +13,30 @@ import SwiftUI
 extension ModelContext {
     // MARK: - ENSURE / DEDUPLICATION
 
+    /// Creates the settings when none exist.
+    /// Note: Duplicates are merged separately, by `deduplicateSettings`.
     @MainActor
-    func ensureSettings(
-        settings: [Settings]
-    ) {
-        switch settings.count {
-        case 0:
-            insert(Settings())
-            safeSave("ModelContext+Settings ensurePlannerSettings")
-
-        case 1:
-            break
-
-        default:
-            deduplicateSettings(settingsList: settings)
-        }
-    }
-
-    @MainActor
-    private func deduplicateSettings(
-        settingsList: [Settings]
-    ) {
-        guard let merged = settingsList.first else {
+    func ensureSettings() {
+        guard let settingsList = fetchAllSettings(), settingsList.isEmpty
+        else {
             return
         }
 
+        insert(Settings())
+        safeSave("ModelContext+Settings ensureSettings")
+    }
+
+    /// Merges every copy into the oldest one.
+    @MainActor
+    func deduplicateSettings() {
+        guard let settingsList = fetchAllSettings()?.sortedOldestFirst,
+            settingsList.count > 1,
+            let merged = settingsList.first
+        else {
+            return
+        }
+
+        // Older copies merge first, so their values win any conflicts.
         for settings in settingsList.dropFirst() {
             // Merge calendar icons.
             merged.calendarIconMap.merge(settings.calendarIconMap) { old, _ in
@@ -59,6 +58,18 @@ extension ModelContext {
         }
 
         safeSave("ModelContext+Settings deduplicateSettings")
+    }
+
+    @MainActor
+    private func fetchAllSettings() -> [Settings]? {
+        do {
+            return try fetch(FetchDescriptor<Settings>())
+        } catch {
+            assertionFailure(
+                "ERROR ModelContext+Settings fetchAllSettings: \(error)"
+            )
+            return nil
+        }
     }
 
     // MARK: - UPDATE

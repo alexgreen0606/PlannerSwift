@@ -10,10 +10,12 @@ import SwiftUI
 
 struct ChecklistNavigationView: View {
     let settings: Settings
-    
-    /// Only one item should exist without a parent.
+
+    @Environment(\.modelContext) private var modelContext
+
+    /// Only one item should exist without a parent. Duplicates and orphans are merged into it.
     @Query(
-        filter: ChecklistItem.rootFolders
+        filter: ChecklistItem.parentlessItems
     ) var rootFolders: [ChecklistItem]
 
     @State private var folderPath = NavigationPath()
@@ -21,13 +23,27 @@ struct ChecklistNavigationView: View {
 
     @Namespace private var namespace
 
+    /// The same folder deduplication keeps, so merging never swaps the folder on screen.
     private var rootFolder: ChecklistItem? {
-        rootFolders.first
+        rootFolders.filter { $0.type == .folder }.survivor
     }
 
     // MARK: - Body
 
     var body: some View {
+        content
+            .onChange(of: rootFolder == nil, initial: true) { _, isMissing in
+                if isMissing {
+                    modelContext.ensureRootFolder()
+                }
+            }
+            .deduplicating(count: rootFolders.count) {
+                modelContext.deduplicateRootFolders()
+            }
+    }
+
+    @ViewBuilder
+    private var content: some View {
         if let rootFolder {
             ToastRootView {
                 NavigationStack(path: $folderPath) {

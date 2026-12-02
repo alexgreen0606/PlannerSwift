@@ -111,7 +111,6 @@ struct OnboardingView: View {
             carryOverFlaggedEvents()
             migrateLegacyEkEvents()
             syncAppIconIfNeeded()
-            modelContext.ensureRootFolder()
             cleanseStorage()
         }
 
