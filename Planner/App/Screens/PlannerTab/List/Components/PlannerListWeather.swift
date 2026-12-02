@@ -13,10 +13,10 @@ struct PlannerListWeatherView: View {
     let planner: Planner
     let settings: Settings
 
-    @EnvironmentObject private var plannerService: PlannerService
+    @EnvironmentObject private var plannerListService: PlannerListService
 
     private var showLocationLabel: Bool {
-        if let activeQuery = plannerService.activeQuery,
+        if let activeQuery = plannerListService.activeQuery,
             !activeQuery.isDefault
         {
             return planner.searchQueryScore(activeQuery) != nil

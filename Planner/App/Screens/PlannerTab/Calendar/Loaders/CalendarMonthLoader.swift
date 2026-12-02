@@ -204,7 +204,7 @@ private struct CalendarMonthLayoutView<Content: View>: View {
     let isComplete: Bool
     let content: (CalendarMonthLayout) -> Content
 
-    @EnvironmentObject private var plannerService: PlannerService
+    @EnvironmentObject private var plannerListService: PlannerListService
     
     private var layout: CalendarMonthLayout {
         let state = CalendarSignposter.shared.beginInterval("CalendarMonthLayout")
@@ -217,7 +217,7 @@ private struct CalendarMonthLayoutView<Content: View>: View {
             plannerEvents: plannerEvents,
             customizedRoutineEventStates: customizedRoutineEventStates,
             laneCount: laneCount,
-            activeQuery: plannerService.activeQuery
+            activeQuery: plannerListService.activeQuery
         )
         layout.isComplete = isComplete
         return layout

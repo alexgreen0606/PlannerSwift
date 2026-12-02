@@ -20,7 +20,10 @@ struct TripRootView: View {
     @EnvironmentObject private var calendarService: CalendarService
     @EnvironmentObject private var todayService: TodayService
     @EnvironmentObject private var locationService: LocationService
-    @EnvironmentObject private var plannerService: PlannerService
+    @EnvironmentObject private var plannerListService: PlannerListService
+    @EnvironmentObject private var plannerWeatherService: PlannerWeatherService
+    
+    @State private var expandedTripIds: Set<PersistentIdentifier> = []
 
     @State private var tripSheetContext: TripSheetContext? = nil
 
@@ -34,6 +37,7 @@ struct TripRootView: View {
                     List {
                         UpcomingTripsView(
                             tripSheetContext: $tripSheetContext,
+                            expandedTripIds: $expandedTripIds,
                             tripsContext: context,
                             settings: settings,
                             namespace: namespace
@@ -43,8 +47,8 @@ struct TripRootView: View {
                     .refreshable {
                         calendarService.loadCalendars()
                         locationService.loadDeviceLocation()
-                        plannerService.refresh()
-                        plannerService.loadPlannerList()
+                        plannerWeatherService.refresh()
+                        plannerListService.loadPlannerList()
                     }
                     .background(Color.appBackground)
                     .safeAreaPadding(.bottom, 32)
@@ -65,7 +69,7 @@ struct TripRootView: View {
 
                     // MARK: Scroll to expanded trips.
 
-                    .onChange(of: plannerService.expandedTripIds) {
+                    .onChange(of: expandedTripIds) {
                         oldIds,
                         newIds in
                         scrollProxy.scrollToNewItem(
@@ -82,7 +86,8 @@ struct TripRootView: View {
             .sheet(item: $tripSheetContext) { context in
                 let form = TripFormView(
                     sourceTrip: context.trip,
-                    settings: settings
+                    settings: settings,
+                    onSave: { expandedTripIds.insert($0.id) }
                 )
 
                 if let trip = context.trip {

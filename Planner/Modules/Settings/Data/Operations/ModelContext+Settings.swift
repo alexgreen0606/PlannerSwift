@@ -66,13 +66,10 @@ extension ModelContext {
     @MainActor
     func updateHomeLocation(
         in settings: Settings,
-        to location: Location?,
-        plannerService: PlannerService
+        to location: Location?
     ) {
         settings.homeLocation = location
         safeSave("ModelContext+Settings updateHomeLocation")
-
-        plannerService.syncVisiblePlanners()
     }
 
     @MainActor

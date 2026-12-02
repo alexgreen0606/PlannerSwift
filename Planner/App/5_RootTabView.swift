@@ -61,7 +61,7 @@ struct RootTabView: View {
         .blue
 
     @EnvironmentObject private var todayService: TodayService
-    @EnvironmentObject private var plannerService: PlannerService
+    @EnvironmentObject private var plannerListService: PlannerListService
     @EnvironmentObject private var plannerCoverStore: PlannerCoverStore
 
     @State private var selectedTab: TabId = .planner
@@ -78,7 +78,7 @@ struct RootTabView: View {
                 selection: $selectedTab.onUpdate { oldTab, newTab in
                     // Re-tapping the Planner tab returns the calendar to this month.
                     if newTab == .planner && oldTab == .planner {
-                        plannerService.scrollCalendarToCurrentWeek()
+                        plannerListService.scrollToToday()
                     }
                 }
             ) {

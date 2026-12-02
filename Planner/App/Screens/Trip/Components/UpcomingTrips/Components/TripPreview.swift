@@ -10,6 +10,7 @@ import SwiftUI
 
 struct TripPreviewView: View {
     let trip: Trip
+    @Binding var expandedTripIds: Set<PersistentIdentifier>
     let settings: Settings
     let namespace: Namespace.ID
     let openEditSheet: () -> Void
@@ -18,10 +19,9 @@ struct TripPreviewView: View {
         .blue
 
     @EnvironmentObject private var todayService: TodayService
-    @EnvironmentObject private var plannerService: PlannerService
 
     private var isExpanded: Bool {
-        plannerService.expandedTripIds.contains(trip.id)
+        expandedTripIds.contains(trip.id)
     }
 
     private var locationLabel: String? {
@@ -113,10 +113,9 @@ struct TripPreviewView: View {
         .onTapGesture {
             withAnimation {
                 if isExpanded {
-                    plannerService.expandedTripIds.remove(trip.id)
+                    expandedTripIds.remove(trip.id)
                 } else {
-                    plannerService.expandedTripIds.insert(trip.id)
-                    plannerService.syncPlanners(trip.safePlanners)
+                    expandedTripIds.insert(trip.id)
                 }
             }
         }

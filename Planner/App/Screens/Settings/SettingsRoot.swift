@@ -23,7 +23,6 @@ struct SettingsRootView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.colorScheme) private var systemColorScheme
     @EnvironmentObject private var calendarService: CalendarService
-    @EnvironmentObject private var plannerService: PlannerService
     @EnvironmentObject private var todayService: TodayService
 
     @State private var weatherAttribution: WeatherAttribution?
@@ -156,8 +155,7 @@ struct SettingsRootView: View {
                         saveSelection: {
                             modelContext.updateHomeLocation(
                                 in: settings,
-                                to: $0,
-                                plannerService: plannerService
+                                to: $0
                             )
                         }
                     )
@@ -223,10 +221,7 @@ struct SettingsRootView: View {
 
         // MARK: Routine Root
 
-        .fullScreenCover(
-            item: $routineCoverContext,
-            onDismiss: plannerService.syncVisiblePlanners
-        ) { weekday in
+        .fullScreenCover(item: $routineCoverContext) { weekday in
             RoutineEventItemsLoaderView(
                 weekday: weekday,
                 todaystamp: todayService.todaystamp

@@ -14,26 +14,46 @@ struct PlannerWeatherLoaderView<Content: View>: View {
     let settings: Settings
     @ViewBuilder let content: (PlannerWeather?) -> Content
 
-    private var coordinateId: String? {
-        planner.location(
-            settings: settings
-        ).coordinateId
+    @EnvironmentObject private var weatherService: PlannerWeatherService
+    @EnvironmentObject private var todayService: TodayService
+
+    /// nil means the device location is used and hasn't loaded yet.
+    private var location: Location? {
+        planner.location(settings: settings)
     }
 
     // MARK: - Body
 
     var body: some View {
-        if let coordinateId {
-            PlannerWeatherQueryView(
-                coordinateId: coordinateId,
-                startOfDay: planner.startOfDay(
-                    settings: settings
-                ).date,
-                content: content
+        let startOfDay = planner.startOfDay(settings: settings)
+
+        PlannerWeatherQueryView(
+            coordinateId: location.coordinateId,
+            startOfDay: startOfDay.date,
+            content: content
+        )
+
+        // MARK: Sync weather on appear, location change, date change, or refresh.
+
+        .task(
+            id: syncId(
+                coordinateId: location.coordinateId,
+                startOfDay: startOfDay.date
             )
-        } else {
-            content(nil)
+        ) {
+            guard let location else { return }
+
+            weatherService.syncIfNeeded(
+                location: location,
+                startOfDay: startOfDay,
+                datestamp: planner.datestamp,
+                todaystamp: todayService.todaystamp
+            )
         }
+    }
+
+    private func syncId(coordinateId: String, startOfDay: Date) -> String {
+        "\(coordinateId)_\(startOfDay.timeIntervalSince1970)_\(todayService.todaystamp)_\(weatherService.refreshToken)"
     }
 }
 

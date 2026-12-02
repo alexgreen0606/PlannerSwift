@@ -14,7 +14,7 @@ struct PlannerSearchWrapperView<Content: View>: View {
     var isSearchFocused: FocusState<Bool>.Binding
     let content: () -> Content
 
-    @EnvironmentObject private var plannerService: PlannerService
+    @EnvironmentObject private var plannerListService: PlannerListService
 
     @State private var searchTask: Task<Void, Never>?
 
@@ -28,7 +28,7 @@ struct PlannerSearchWrapperView<Content: View>: View {
 
             // MARK: Schedule a search each time the draft query changes.
 
-            .onChange(of: plannerService.draftQuery) { _, _ in
+            .onChange(of: plannerListService.draftQuery) { _, _ in
                 scheduleSearch()
             }
     }
@@ -39,7 +39,7 @@ struct PlannerSearchWrapperView<Content: View>: View {
     private var searchBar: some View {
         HStack {
             SearchBarView(
-                text: $plannerService.draftQuery.text,
+                text: $plannerListService.draftQuery.text,
                 isFocused: isSearchFocused,
                 placeholder: "Search planner..."
             )
@@ -47,7 +47,7 @@ struct PlannerSearchWrapperView<Content: View>: View {
             GlassIconButtonView(
                 systemImageName: "xmark",
                 onTap: {
-                    plannerService.draftQuery.text = ""
+                    plannerListService.draftQuery.text = ""
                     isSearchFocused.wrappedValue = false
                 }
             )
@@ -66,7 +66,7 @@ struct PlannerSearchWrapperView<Content: View>: View {
     // MARK: - Functions
 
     private func search() {
-        plannerService.loadPlannerList()
+        plannerListService.loadPlannerList()
     }
 
     private func scheduleSearch() {

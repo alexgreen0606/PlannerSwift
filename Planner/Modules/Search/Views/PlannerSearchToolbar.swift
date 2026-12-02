@@ -11,17 +11,17 @@ struct PlannerSearchToolbarView: ToolbarContent {
     var isSearchFocused: FocusState<Bool>.Binding
     let settings: Settings
 
-    @EnvironmentObject private var plannerService: PlannerService
+    @EnvironmentObject private var plannerListService: PlannerListService
 
     private var activeQuery: PlannerSearchQuery? {
-        plannerService.activeQuery
+        plannerListService.activeQuery
     }
 
     // MARK: - Body
 
     var body: some ToolbarContent {
         PlannerFilterToolbarView(
-            draftQuery: $plannerService.draftQuery,
+            draftQuery: $plannerListService.draftQuery,
             filterCount: activeQuery?.filterCount,
             settings: settings
         )
@@ -42,13 +42,13 @@ struct PlannerSearchToolbarView: ToolbarContent {
         {
             ToolbarItem(placement: .topBarLeading) {
                 Button("Reset") {
-                    plannerService.draftQuery = PlannerSearchQuery(
+                    plannerListService.draftQuery = PlannerSearchQuery(
                         text: "",
                         calendarIds: []
                     )
 
                     withAnimation {
-                        plannerService.loadPlannerList()
+                        plannerListService.loadPlannerList()
                     }
                 }
             }

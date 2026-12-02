@@ -7,7 +7,7 @@
 
 import SwiftUI
 
-struct ChecklistItemDateAdornment: View {
+struct ChecklistItemDateAdornmentView: View {
     let item: ChecklistItem
     
     @AppStorage("accentColor") var accentColor: AccentColor =

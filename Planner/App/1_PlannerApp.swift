@@ -13,24 +13,18 @@ struct PlannerApp: App {
 
     private let modelContainer: ModelContainer = {
         let schema = Schema([
-            Settings.self,
-
-            Location.self,
-
-            Trip.self,
-
             Planner.self,
             PlannerEvent.self,
             PlannerWeather.self,
-
-            ChecklistItem.self,
-
             RoutineEventSeries.self,
             RoutineEventVersion.self,
             RoutineEventPlacement.self,
             RoutineEventPlannerState.self,
-
             EkEventPlannerState.self,
+            ChecklistItem.self,
+            Settings.self,
+            Location.self,
+            Trip.self,
 
             // Note: These are deprecated in favor of the new PlannerItem approach.
             EKEventContext.self,

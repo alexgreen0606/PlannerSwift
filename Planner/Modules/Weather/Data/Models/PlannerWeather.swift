@@ -9,7 +9,6 @@ import Foundation
 import SwiftData
 import SwiftDate
 import SwiftUI
-import WeatherKit
 
 @Model
 class PlannerWeather {
@@ -29,7 +28,7 @@ class PlannerWeather {
 
     var fetchedAt: Date = Date.now
 
-    init(coordinateId: String, startOfDay: Date, dayWeather: DayWeather) {
+    init(coordinateId: String, startOfDay: Date, forecast: DailyForecast) {
 
         self.coordinateId = coordinateId
         self.startOfDay = startOfDay
@@ -39,23 +38,21 @@ class PlannerWeather {
             startOfDay: startOfDay
         )
 
-        self.symbolName = dayWeather.symbolName
-        self.condition = dayWeather.condition.description
-        self.highTemp =
-            dayWeather.highTemperature.converted(to: .fahrenheit).value
-        self.lowTemp =
-            dayWeather.lowTemperature.converted(to: .fahrenheit).value
+        self.symbolName = forecast.symbolName
+        self.condition = forecast.condition
+        self.highTemp = forecast.highTemp
+        self.lowTemp = forecast.lowTemp
     }
 }
 
 // MARK: - Extension Helpers
 
 extension PlannerWeather {
-    func syncWithDayWeather(_ dayWeather: DayWeather) {
-        symbolName = dayWeather.symbolName
-        condition = dayWeather.condition.description
-        highTemp = dayWeather.highTemperature.converted(to: .fahrenheit).value
-        lowTemp = dayWeather.lowTemperature.converted(to: .fahrenheit).value
+    func sync(with forecast: DailyForecast) {
+        symbolName = forecast.symbolName
+        condition = forecast.condition
+        highTemp = forecast.highTemp
+        lowTemp = forecast.lowTemp
         fetchedAt = Date.now
     }
 }

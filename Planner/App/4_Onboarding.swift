@@ -59,20 +59,14 @@ struct OnboardingView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var systemColorScheme
     @EnvironmentObject private var calendarService: CalendarService
-    @EnvironmentObject private var plannerService: PlannerService
+    @EnvironmentObject private var plannerListService: PlannerListService
     @EnvironmentObject private var todayService: TodayService
-
-    @State private var screens: [OnboardingScreen]
 
     @State private var isOnboarding: Bool
     @State private var onboardingIndex: Int = 0
 
+    @State private var screens: [OnboardingScreen]
     @State private var visitedScreens: Set<OnboardingScreen> = []
-
-    private var canSyncPlanners: Bool {
-        !calendarService.isOnboardingCalendars
-            && settings.homeLocation != nil
-    }
 
     // MARK: - Body
 
@@ -132,10 +126,6 @@ struct OnboardingView: View {
                     modelContext.migrateLegacyEkEventPlannerEvents(
                         ekEventStore: calendarService.ekEventStore
                     )
-
-                    if canSyncPlanners {
-                        plannerService.syncVisiblePlanners()
-                    }
                 }
 
                 // Update the app icon to match the theme settings.
@@ -168,8 +158,8 @@ struct OnboardingView: View {
                 }
 
                 // Re-search if a query is set.
-                if plannerService.activeQuery != nil {
-                    plannerService.loadPlannerList()
+                if plannerListService.activeQuery != nil {
+                    plannerListService.loadPlannerList()
                 }
             }
         }
@@ -177,7 +167,7 @@ struct OnboardingView: View {
         // MARK: Initiate midnight actions.
 
         .onChange(of: todayService.todaystamp) { _, _ in
-            plannerService.loadPlannerList()
+            plannerListService.loadPlannerList()
 
             modelContext.carryOverPastFlaggedPlannerEvents(
                 todayService: todayService
@@ -193,12 +183,6 @@ struct OnboardingView: View {
             modelContext.migrateLegacyEkEventPlannerEvents(
                 ekEventStore: calendarService.ekEventStore
             )
-        }
-
-        // MARK: Initialize planners after onboarding.
-
-        .onChange(of: canSyncPlanners) { _, _ in
-            plannerService.syncVisiblePlanners()
         }
     }
 

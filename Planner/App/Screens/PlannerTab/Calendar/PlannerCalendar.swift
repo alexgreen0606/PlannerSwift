@@ -23,7 +23,7 @@ struct PlannerCalendarView: View {
         count: 7
     )
 
-    @EnvironmentObject private var plannerService: PlannerService
+    @EnvironmentObject private var plannerListService: PlannerListService
     @EnvironmentObject private var todayService: TodayService
 
     /// The month under the header bar.
@@ -82,7 +82,7 @@ struct PlannerCalendarView: View {
                     settings: settings
                 )
             }
-            .onChange(of: plannerService.calendarScrollToCurrentWeekCount, initial: true) {
+            .onChange(of: plannerListService.scrollToTodayCount, initial: true) {
                 _,
                 _ in
                 scrollToCurrentWeek(proxy: proxy)

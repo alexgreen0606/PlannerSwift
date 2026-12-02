@@ -11,13 +11,16 @@ import SwiftUI
 struct TripFormView: View {
     private let sourceTrip: Trip?
     private let settings: Settings
+    private let onSave: ((Trip) -> Void)?
 
     init(
         sourceTrip: Trip? = nil,
-        settings: Settings
+        settings: Settings,
+        onSave: ((Trip) -> Void)? = nil
     ) {
         self.sourceTrip = sourceTrip
         self.settings = settings
+        self.onSave = onSave
 
         var draftTrip = DraftTrip()
         if let sourceTrip {
@@ -37,7 +40,7 @@ struct TripFormView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
     @EnvironmentObject private var todayService: TodayService
-    @EnvironmentObject private var plannerService: PlannerService
+    @EnvironmentObject private var plannerListService: PlannerListService
 
     @State private var draftTrip: DraftTrip
 
@@ -274,12 +277,13 @@ struct TripFormView: View {
     // MARK: - Functions
 
     private func saveTrip() {
-        modelContext.updateTrip(
+        let trip = modelContext.updateTrip(
             sourceTrip,
             with: draftTrip,
-            plannerService: plannerService
+            plannerListService: plannerListService
         )
 
+        onSave?(trip)
         dismiss()
     }
 
@@ -288,11 +292,9 @@ struct TripFormView: View {
         if let sourceTrip {
             modelContext.safeDelete(sourceTrip)
 
-            plannerService.syncVisiblePlanners()
-
             // Re-search in case routine changes now match the search query.
-            if plannerService.activeQuery != nil {
-                plannerService.loadPlannerList()
+            if plannerListService.activeQuery != nil {
+                plannerListService.loadPlannerList()
             }
         }
     }

@@ -233,15 +233,10 @@ extension ModelContext {
     @MainActor
     func updatePlannerLocation(
         for planner: Planner,
-        to newLocation: Location?,
-        plannerService: PlannerService
+        to newLocation: Location?
     ) {
         planner.location = newLocation
         safeSave("ModelContext+Planner updatePlannerLocation")
-
-        /// Freshness is based on location and date for weather and calendar.
-        /// No need to invalidate anything.
-        plannerService.syncPlanner(planner)
     }
 
     @MainActor

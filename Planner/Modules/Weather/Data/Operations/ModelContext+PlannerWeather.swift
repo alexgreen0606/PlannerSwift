@@ -5,25 +5,23 @@
 //  Created by Alex Green on 7/17/26.
 //
 
-import CoreLocation
 import Foundation
 import SwiftData
 import SwiftDate
-import WeatherKit
 
 extension ModelContext {
     // MARK: - CREATE
 
     private func createPlannerWeather(
-        for dayWeather: DayWeather,
-        at location: Location,
+        for forecast: DailyForecast,
+        at coordinateId: String,
         on startOfDay: Date
     ) {
         insert(
             PlannerWeather(
-                coordinateId: location.coordinateId,
+                coordinateId: coordinateId,
                 startOfDay: startOfDay,
-                dayWeather: dayWeather
+                forecast: forecast
             )
         )
 
@@ -55,7 +53,7 @@ extension ModelContext {
             ).first
         } catch {
             assertionFailure(
-                "ERROR ModelContext+WeathertForecast getPlannerWeather: \(error)"
+                "ERROR ModelContext+PlannerWeather getPlannerWeather: \(error)"
             )
         }
 
@@ -64,53 +62,31 @@ extension ModelContext {
 
     // MARK: - Synchronization
 
-    func syncWeather(
-        location: Location,
-        startOfDay: DateInRegion,
-        weatherService: WeatherService
-    ) async {
-        let coordinateId = location.coordinateId
-        let region = startOfDay.region
-        let clLocation = CLLocation(
-            latitude: location.latitude,
-            longitude: location.longitude
-        )
-
-        // Load in the weather for this location.
-
-        var weather: Weather
-
-        do {
-            weather = try await weatherService.weather(for: clLocation)
-        } catch {
-            print("ERROR ModelContext+PlannerWeather syncWeather: \(error)")
-            return
-        }
-
-        // Sync the weather data for each day in the response.
-
-        for dayWeather in weather.dailyForecast {
-            let startOfDay = DateInRegion(
-                dayWeather.date,
-                region: region
-            )
-            .dateAtStartOf(.day)
-            .date
+    /// Upserts a weather record for each day of the forecast.
+    func savePlannerWeather(
+        _ forecasts: [DailyForecast],
+        at coordinateId: String,
+        in region: Region
+    ) {
+        for forecast in forecasts {
+            let startOfDay = DateInRegion(forecast.date, region: region)
+                .dateAtStartOf(.day)
+                .date
 
             if let existing = getPlannerWeather(
                 for: startOfDay,
                 at: coordinateId
             ) {
-                existing.syncWithDayWeather(dayWeather)
+                existing.sync(with: forecast)
             } else {
                 createPlannerWeather(
-                    for: dayWeather,
-                    at: location,
-                    on: startOfDay.date
+                    for: forecast,
+                    at: coordinateId,
+                    on: startOfDay
                 )
             }
         }
 
-        safeSave("ModelContext+PlannerWeather syncWeather")
+        safeSave("ModelContext+PlannerWeather savePlannerWeather")
     }
 }

@@ -21,7 +21,6 @@ struct HomeOnboardingView: View {
         .blue
 
     @Environment(\.modelContext) private var modelContext
-    @EnvironmentObject private var plannerService: PlannerService
 
     @State private var showLocationSheet: Bool = false
 
@@ -108,8 +107,7 @@ struct HomeOnboardingView: View {
 
         modelContext.updateHomeLocation(
             in: settings,
-            to: homeLocation,
-            plannerService: plannerService
+            to: homeLocation
         )
         openNextScreen()
     }

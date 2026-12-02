@@ -16,7 +16,8 @@ struct PlannerTabRootView: View {
 
     @EnvironmentObject private var calendarService: CalendarService
     @EnvironmentObject private var locationService: LocationService
-    @EnvironmentObject private var plannerService: PlannerService
+    @EnvironmentObject private var plannerListService: PlannerListService
+    @EnvironmentObject private var plannerWeatherService: PlannerWeatherService
 
     @State private var navigationPath = NavigationPath()
 
@@ -104,8 +105,8 @@ struct PlannerTabRootView: View {
     private func refresh() {
         calendarService.loadCalendars()
         locationService.loadDeviceLocation()
-        plannerService.refresh()
-        plannerService.loadPlannerList()
+        plannerWeatherService.refresh()
+        plannerListService.loadPlannerList()
     }
 }
 

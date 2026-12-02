@@ -10,6 +10,7 @@ import SwiftUI
 
 struct UpcomingTripsView: View {
     @Binding var tripSheetContext: TripSheetContext?
+    @Binding var expandedTripIds: Set<PersistentIdentifier>
     let tripsContext: TripsContext
     let settings: Settings
     let namespace: Namespace.ID
@@ -28,6 +29,7 @@ struct UpcomingTripsView: View {
                     trip in
                     TripPreviewView(
                         trip: trip,
+                        expandedTripIds: $expandedTripIds,
                         settings: settings,
                         namespace: namespace,
                         openEditSheet: {

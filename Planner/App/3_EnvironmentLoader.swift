@@ -24,21 +24,27 @@ struct EnvironmentLoaderView: View {
         )
         let plannerCoverStore = PlannerCoverStore(settings: settings)
 
-        self._plannerService = StateObject(
-            wrappedValue: PlannerService(
+        self._plannerListService = StateObject(
+            wrappedValue: PlannerListService(
                 modelContext: modelContext,
                 calendarService: calendarService,
                 todayService: todayService,
-                plannerCoverStore: plannerCoverStore,
                 settings: settings
             )
         )
+
+        self._plannerWeatherService = StateObject(
+            wrappedValue: PlannerWeatherService(modelContext: modelContext)
+        )
+        
         self._plannerCoverStore = StateObject(
             wrappedValue: plannerCoverStore
         )
+        
         self._calendarService = StateObject(
             wrappedValue: calendarService
         )
+        
         self._todayService = StateObject(
             wrappedValue: todayService
         )
@@ -49,7 +55,8 @@ struct EnvironmentLoaderView: View {
     @StateObject private var plannerCoverStore: PlannerCoverStore
     @StateObject private var calendarService: CalendarService
     @StateObject private var todayService: TodayService
-    @StateObject private var plannerService: PlannerService
+    @StateObject private var plannerListService: PlannerListService
+    @StateObject private var plannerWeatherService: PlannerWeatherService
 
     // MARK: - Body
 
@@ -61,6 +68,7 @@ struct EnvironmentLoaderView: View {
         .environmentObject(plannerCoverStore)
         .environmentObject(calendarService)
         .environmentObject(todayService)
-        .environmentObject(plannerService)
+        .environmentObject(plannerListService)
+        .environmentObject(plannerWeatherService)
     }
 }

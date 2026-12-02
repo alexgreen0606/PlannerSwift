@@ -16,10 +16,11 @@ struct PlannerListView: View {
     @EnvironmentObject private var calendarService: CalendarService
     @EnvironmentObject private var todayService: TodayService
     @EnvironmentObject private var locationService: LocationService
-    @EnvironmentObject private var plannerService: PlannerService
+    @EnvironmentObject private var plannerListService: PlannerListService
+    @EnvironmentObject private var plannerWeatherService: PlannerWeatherService
 
     private var plannerListContext: PlannerListContext {
-        plannerService.plannerListContext
+        plannerListService.plannerListContext
     }
 
     private var structuredDatestamps: StructuredDatestampsContext {
@@ -27,7 +28,7 @@ struct PlannerListView: View {
     }
 
     private var noResultsLabel: LocalizedStringKey {
-        guard plannerService.activeQuery != nil else {
+        guard plannerListService.activeQuery != nil else {
             return "No upcoming plans"
         }
 
@@ -55,7 +56,7 @@ struct PlannerListView: View {
                             datestamp in
                             PlannerPreviewLoaderView(
                                 datestamp: datestamp,
-                                activeQuery: plannerService.activeQuery,
+                                activeQuery: plannerListService.activeQuery,
                                 settings: settings
                             ) { planner, previewContext in
                                 PlannerListPreviewView(
@@ -83,8 +84,8 @@ struct PlannerListView: View {
             .refreshable {
                 calendarService.loadCalendars()
                 locationService.loadDeviceLocation()
-                plannerService.refresh()
-                plannerService.loadPlannerList()
+                plannerWeatherService.refresh()
+                plannerListService.loadPlannerList()
             }
             .background(Color.appBackground.ignoresSafeArea())
             .overlay {

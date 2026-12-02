@@ -225,7 +225,7 @@ struct ChecklistRootView: View {
 
     @ViewBuilder
     private func whenAdornment(item: ChecklistItem) -> some View {
-        ChecklistItemDateAdornment(item: item)
+        ChecklistItemDateAdornmentView(item: item)
     }
 
     @ViewBuilder

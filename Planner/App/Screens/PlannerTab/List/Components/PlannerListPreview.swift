@@ -21,10 +21,10 @@ struct PlannerListPreviewView: View {
 
     @EnvironmentObject private var todayService: TodayService
     @EnvironmentObject private var plannerCoverStore: PlannerCoverStore
-    @EnvironmentObject private var plannerService: PlannerService
+    @EnvironmentObject private var plannerListService: PlannerListService
     
     private var activeQuery: PlannerSearchQuery? {
-        plannerService.activeQuery
+        plannerListService.activeQuery
     }
 
     private var isSearching: Bool {

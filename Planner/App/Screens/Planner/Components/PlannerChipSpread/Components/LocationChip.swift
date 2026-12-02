@@ -21,7 +21,6 @@ struct LocationChipView: View {
         .blue
 
     @Environment(\.modelContext) private var modelContext
-    @EnvironmentObject private var plannerService: PlannerService
     @EnvironmentObject private var plannerEngine: ListEngine<PlannerItem>
 
     private var locationIconConfig: IconConfig {
@@ -73,8 +72,7 @@ struct LocationChipView: View {
                 saveSelection: { location in
                     modelContext.updatePlannerLocation(
                         for: planner,
-                        to: location,
-                        plannerService: plannerService
+                        to: location
                     )
                 }
             )

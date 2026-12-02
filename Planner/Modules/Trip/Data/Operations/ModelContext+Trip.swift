@@ -51,11 +51,12 @@ extension ModelContext {
     // MARK: - UPDATE
 
     @MainActor
+    @discardableResult
     func updateTrip(
         _ sourceTrip: Trip?,
         with draftTrip: DraftTrip,
-        plannerService: PlannerService
-    ) {
+        plannerListService: PlannerListService
+    ) -> Trip {
         let trip = sourceTrip ?? Trip()
 
         trip.title = draftTrip.title.trimmed
@@ -95,14 +96,11 @@ extension ModelContext {
         insertIfNeeded(trip)
         safeSave("ModelContext+Trip updateTrip")
 
-        plannerService.syncVisiblePlanners()
-
         // Re-search in case routine changes now match the search query.
-        if plannerService.activeQuery != nil {
-            plannerService.loadPlannerList()
+        if plannerListService.activeQuery != nil {
+            plannerListService.loadPlannerList()
         }
 
-        plannerService.expandedTripIds.insert(trip.id)
-        plannerService.syncPlanners(trip.safePlanners)
+        return trip
     }
 }

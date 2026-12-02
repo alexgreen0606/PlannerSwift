@@ -36,6 +36,11 @@ extension String {
 
     /// True if between Today and the next 6 days.
     func isNext7Days(todaystamp: String) -> Bool {
+        isWithinNext(days: 7, todaystamp: todaystamp)
+    }
+
+    /// True if between Today and the next `days - 1` days.
+    func isWithinNext(days: Int, todaystamp: String) -> Bool {
         if self < todaystamp {
             return false
         }
@@ -43,7 +48,7 @@ extension String {
         guard let diff = todaystamp.daysUntil(self)
         else { return false }
 
-        return diff < 7
+        return diff < days
     }
 
     /// True if Yesterday, Today, or Tomorrow.
