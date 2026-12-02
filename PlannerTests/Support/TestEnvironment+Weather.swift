@@ -118,6 +118,29 @@ struct WeatherTestHarness {
         )
     }
 
+    /// Builds the forecast window's targets and syncs them, like the prefetcher does.
+    @discardableResult
+    func syncWindow() -> [Task<Void, Never>] {
+        service.syncIfNeeded(windowTargets(), todaystamp: env.todaystamp)
+    }
+
+    /// Syncs the forecast window and waits for every fetch to finish.
+    func syncWindowAndWait() async {
+        for task in syncWindow() { await task.value }
+    }
+
+    func windowTargets() -> [WeatherSyncTarget] {
+        let datestamps = (0..<PlannerWeatherService.FORECAST_DAY_COUNT).map {
+            env.datestamp(daysFromToday: $0)
+        }
+        let planners = (try? env.context.fetch(FetchDescriptor<Planner>())) ?? []
+        return WeatherSyncTarget.targets(
+            for: datestamps,
+            planners: planners,
+            settings: env.settings
+        )
+    }
+
     /// Syncs and waits for the fetch to finish.
     func syncAndWait(daysFromToday days: Int, at location: Location? = nil) async {
         await sync(daysFromToday: days, at: location)?.value

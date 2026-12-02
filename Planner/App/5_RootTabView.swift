@@ -121,6 +121,11 @@ struct RootTabView: View {
                 )
         }
 
+        // MARK: Weather Prefetch
+        .background {
+            PlannerWeatherPrefetcherView(settings: settings)
+        }
+
         // MARK: Planner Cover
         .fullScreenCover(item: $plannerCoverStore.context) { context in
             plannerRoot(context.datestamp)

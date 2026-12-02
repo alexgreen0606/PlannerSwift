@@ -49,34 +49,43 @@ extension View {
     ///
     /// Debounced, and held while CloudKit is importing, so it never merges a half-imported object graph
     /// (ex: a subfolder whose parent hasn't arrived yet looks like a second root folder).
+    ///
+    /// Note: Only views with duplicates observe the sync monitor, and they do so from a background
+    /// view. Sync activity never re-renders the modified view, which keeps list rows cheap.
     func deduplicating(
         count: Int,
         perform deduplicate: @escaping () -> Void
     ) -> some View {
-        modifier(
-            DeduplicationModifier(
-                count: count,
-                deduplicate: deduplicate
-            )
-        )
+        background {
+            if count > 1 {
+                DeduplicationTriggerView(
+                    count: count,
+                    deduplicate: deduplicate
+                )
+            }
+        }
     }
 }
 
-private struct DeduplicationModifier: ViewModifier {
+// MARK: - Trigger
+
+private struct DeduplicationTriggerView: View {
     let count: Int
     let deduplicate: () -> Void
 
     @ObservedObject private var syncMonitor = CloudSyncMonitor.shared
 
-    func body(content: Content) -> some View {
-        content
+    // MARK: - Body
+
+    var body: some View {
+        Color.clear
             .task(
                 id: Trigger(
                     count: count,
                     isImporting: syncMonitor.isImporting
                 )
             ) {
-                guard count > 1, !syncMonitor.isImporting else { return }
+                guard !syncMonitor.isImporting else { return }
 
                 // Imports arrive in bursts. A newer trigger cancels this one.
                 try? await Task.sleep(for: .seconds(1))

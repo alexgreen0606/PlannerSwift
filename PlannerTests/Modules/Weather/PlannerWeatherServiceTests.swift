@@ -223,6 +223,93 @@ struct PlannerWeatherServiceTests {
         #expect(await harness.provider.requestCount == 2)
     }
 
+    // MARK: - Forecast Window Prefetch
+
+    @Test("Prefetching the window makes one request when every day is at home")
+    func windowPrefetchOneRequest() async throws {
+        let harness = try WeatherTestHarness()
+
+        await harness.syncWindowAndWait()
+
+        #expect(await harness.provider.requestCount == 1)
+        for day in 0..<PlannerWeatherService.FORECAST_DAY_COUNT {
+            #expect(harness.weather(daysFromToday: day) != nil, "Missing weather for day \(day)")
+        }
+    }
+
+    @Test("Prefetching a fresh window makes no requests")
+    func windowPrefetchSkipsFresh() async throws {
+        let harness = try WeatherTestHarness()
+        await harness.syncWindowAndWait()
+
+        #expect(harness.syncWindow().isEmpty)
+        #expect(await harness.provider.requestCount == 1)
+    }
+
+    @Test("Prefetching makes one request per location in the window")
+    func windowPrefetchPerLocation() async throws {
+        let harness = try WeatherTestHarness()
+        let paris = harness.makeLocation(name: "Paris", latitude: 48.8566, longitude: 2.3522)
+
+        let trip = Trip()
+        harness.env.context.insert(trip)
+        trip.location = paris
+        for day in 3...5 {
+            harness.env.planner(daysFromToday: day).trip = trip
+        }
+
+        await harness.syncWindowAndWait()
+
+        #expect(await harness.provider.requestCount == 2)
+        #expect(harness.weather(daysFromToday: 4, at: paris) != nil)
+        #expect(harness.weather(daysFromToday: 0) != nil)
+    }
+
+    @Test("A day moved to a new location is fetched on the next prefetch")
+    func windowPrefetchAfterLocationChange() async throws {
+        let harness = try WeatherTestHarness()
+        await harness.syncWindowAndWait()
+
+        let tokyo = harness.makeLocation(name: "Tokyo", latitude: 35.6762, longitude: 139.6503)
+        harness.env.planner(daysFromToday: 2).location = tokyo
+
+        await harness.syncWindowAndWait()
+
+        #expect(await harness.provider.requestCount == 2)
+        #expect(harness.weather(daysFromToday: 2, at: tokyo) != nil)
+    }
+
+    // MARK: - Window Targets
+
+    @Test("Days resolve to their planner, trip, or home location")
+    func windowTargetsResolveLocations() throws {
+        let harness = try WeatherTestHarness()
+        let paris = harness.makeLocation(name: "Paris", latitude: 48.8566, longitude: 2.3522)
+        let tokyo = harness.makeLocation(name: "Tokyo", latitude: 35.6762, longitude: 139.6503)
+
+        let trip = Trip()
+        harness.env.context.insert(trip)
+        trip.location = paris
+        harness.env.planner(daysFromToday: 1).trip = trip
+        harness.env.planner(daysFromToday: 2).location = tokyo
+
+        let targets = harness.windowTargets()
+
+        #expect(targets.count == PlannerWeatherService.FORECAST_DAY_COUNT)
+        #expect(targets[0].location === harness.home)
+        #expect(targets[1].location === paris)
+        #expect(targets[2].location === tokyo)
+        #expect(targets.last?.datestamp == harness.env.datestamp(daysFromToday: 9))
+    }
+
+    @Test("Days without a location are skipped")
+    func windowTargetsSkipMissingLocation() throws {
+        let harness = try WeatherTestHarness()
+        harness.env.settings.homeLocation = nil
+
+        #expect(harness.windowTargets().isEmpty)
+    }
+
     // MARK: - Failures
 
     @Test("A failed fetch saves nothing and retries on the next sync")

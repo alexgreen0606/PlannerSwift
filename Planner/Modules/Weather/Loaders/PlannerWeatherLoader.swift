@@ -9,13 +9,12 @@ import SwiftData
 import SwiftDate
 import SwiftUI
 
+/// Reads a planner's stored weather.
+/// Read-only: `PlannerWeatherPrefetcherView` keeps the forecast window stored, so showing weather never fetches.
 struct PlannerWeatherLoaderView<Content: View>: View {
     let planner: Planner
     let settings: Settings
     @ViewBuilder let content: (PlannerWeather?) -> Content
-
-    @EnvironmentObject private var weatherService: PlannerWeatherService
-    @EnvironmentObject private var todayService: TodayService
 
     /// nil means the device location is used and hasn't loaded yet.
     private var location: Location? {
@@ -32,28 +31,6 @@ struct PlannerWeatherLoaderView<Content: View>: View {
             startOfDay: startOfDay.date,
             content: content
         )
-
-        // MARK: Sync weather on appear, location change, date change, or refresh.
-
-        .task(
-            id: syncId(
-                coordinateId: location.coordinateId,
-                startOfDay: startOfDay.date
-            )
-        ) {
-            guard let location else { return }
-
-            weatherService.syncIfNeeded(
-                location: location,
-                startOfDay: startOfDay,
-                datestamp: planner.datestamp,
-                todaystamp: todayService.todaystamp
-            )
-        }
-    }
-
-    private func syncId(coordinateId: String, startOfDay: Date) -> String {
-        "\(coordinateId)_\(startOfDay.timeIntervalSince1970)_\(todayService.todaystamp)_\(weatherService.refreshToken)"
     }
 }
 

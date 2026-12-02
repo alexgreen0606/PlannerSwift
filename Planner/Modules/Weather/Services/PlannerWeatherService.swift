@@ -11,8 +11,8 @@ import SwiftData
 import SwiftDate
 import SwiftUI
 
-/// Syncs daily forecasts into SwiftData on demand.
-/// Weather displays call `syncIfNeeded` when they appear, so only on-screen planners are synced.
+/// Syncs daily forecasts into SwiftData.
+/// `PlannerWeatherPrefetcherView` syncs the whole forecast window up front, so weather views only read.
 @MainActor
 final class PlannerWeatherService: ObservableObject {
     /// WeatherKit's daily forecast covers today plus the next 9 days.
@@ -42,10 +42,30 @@ final class PlannerWeatherService: ObservableObject {
     /// One request returns the full daily forecast, so concurrent requests for the same location are skipped.
     private(set) var syncingCoordinateIds: Set<String> = []
 
-    /// Incremented on refresh so every visible weather loader re-runs its sync.
+    /// Incremented on refresh so the prefetcher re-runs its sync.
     @Published private(set) var refreshToken = 0
 
     // MARK: - Synchronization
+
+    /// Syncs each target whose stored weather is missing or stale.
+    /// One request returns the full forecast, so each location is fetched at most once.
+    /// - Returns: The sync tasks started, one per fetched location.
+    @discardableResult
+    func syncIfNeeded(
+        _ targets: [WeatherSyncTarget],
+        todaystamp: String
+    ) -> [Task<Void, Never>] {
+        // Note: A location's first stale day starts its fetch. Its later days are skipped while
+        // that fetch is in flight, and the fetch fills them too.
+        targets.compactMap { target in
+            syncIfNeeded(
+                location: target.location,
+                startOfDay: target.startOfDay,
+                datestamp: target.datestamp,
+                todaystamp: todaystamp
+            )
+        }
+    }
 
     /// Fetches the forecast for `location` if the planner is within the forecast window
     /// and its stored weather is missing or stale.
@@ -100,7 +120,7 @@ final class PlannerWeatherService: ObservableObject {
 
     // MARK: - Refresh
 
-    /// Marks all existing forecasts stale and re-syncs the visible ones.
+    /// Marks all existing forecasts stale and re-syncs the forecast window.
     /// Note: Only refresh when you expect external data to have changed.
     func refresh() {
         lastRefresh = Date.now.timeIntervalSince1970

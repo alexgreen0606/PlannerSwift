@@ -102,7 +102,7 @@ When one screen switches between several views, as `PlannerTab` does between lis
 | **Search** | `SearchService`, search queries and results, per-domain search scoring extensions, and the search UI (`PlannerSearchWrapperView` for the search bar, `PlannerSearchToolbarView` for the filter, search, and reset buttons). |
 | **Settings** | `Settings` model, app preferences (accent color, color scheme, homepage), and the settings forms (calendars, homepage, toggle transition). |
 | **Trip** | `Trip` model, `TripsContextLoader`, deletion confirmation, the trip form, and trip UI helpers. |
-| **Weather** | `PlannerWeather` model, `PlannerWeatherLoader`, and weather views. |
+| **Weather** | `PlannerWeather` model, `PlannerWeatherService`, `PlannerWeatherPrefetcherView` (keeps the forecast window stored), the read-only `PlannerWeatherLoader`, and weather views. |
 
 ### Module Anatomy
 
