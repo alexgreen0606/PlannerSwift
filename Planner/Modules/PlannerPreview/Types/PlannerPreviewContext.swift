@@ -168,10 +168,10 @@ struct PlannerPreviewContext {
 
         timedItems.sort {
             $0.time == $1.time
-                ? PlannerPreviewItems.isOrderedBefore($0.item, $1.item)
+                ? PlannerItem.isOrderedBefore($0.item, $1.item)
                 : $0.time < $1.time
         }
-        untimedItems.sort(by: PlannerPreviewItems.isOrderedBefore)
+        untimedItems.sort(by: PlannerItem.isOrderedBefore)
 
         // MARK: Count Items
 

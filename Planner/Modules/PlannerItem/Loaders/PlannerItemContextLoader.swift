@@ -159,8 +159,6 @@ struct PlannerItemContextLoaderView<Content: View>: View {
     {
         (sortedOwnedPlannerEvents.map { PlannerItem(plannerEvent: $0) }
             + unownedItems)
-            .sorted {
-                $0.sortDate < $1.sortDate
-            }
+            .sorted(by: PlannerItem.isOrderedBefore)
     }
 }

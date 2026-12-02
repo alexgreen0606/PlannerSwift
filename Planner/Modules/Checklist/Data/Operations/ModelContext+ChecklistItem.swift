@@ -267,42 +267,14 @@ private func generateSortIndices(
     // Should not contain the items being placed.
     sortedItems: [ChecklistItem]
 ) -> [Double] {
-    guard count > 0 else { return [] }
-
-    let index = min(max(index, 0), sortedItems.count)
-
-    if index == sortedItems.count {
-        // Append after the last item (or start fresh in an empty list).
-        let base = sortedItems.last?.sortIndex ?? 0
-        return (1...count).map {
-            base + ChecklistsData.SORT_INDEX_SPACING * Double($0)
+    SortKeyGenerator.keys(
+        count: count,
+        at: index,
+        in: sortedItems,
+        space: ChecklistsData.SORT_KEY_SPACE,
+        getKey: { $0.sortIndex },
+        setKey: { item, sortIndex in
+            item.sortIndex = sortIndex
         }
-    }
-
-    func bounds() -> (before: Double, after: Double) {
-        (
-            index == 0 ? 0 : sortedItems[index - 1].sortIndex,
-            sortedItems[index].sortIndex
-        )
-    }
-
-    var (before, after) = bounds()
-    var interval = (after - before) / Double(count + 1)
-
-    if interval < ChecklistsData.MINIMUM_SORT_INDEX_GAP {
-        normalizeSortIndices(items: sortedItems)
-
-        (before, after) = bounds()
-        interval = (after - before) / Double(count + 1)
-    }
-
-    return (1...count).map { before + interval * Double($0) }
-}
-
-@MainActor
-private func normalizeSortIndices(items: [ChecklistItem]) {
-    for (i, item) in items.enumerated() {
-        item.sortIndex =
-            ChecklistsData.SORT_INDEX_SPACING * Double(i + 1)
-    }
+    )
 }

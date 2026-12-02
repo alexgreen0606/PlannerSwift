@@ -221,4 +221,14 @@ struct SortDateGeneratorTests {
         #expect(events.map(\.sortDate) == [hours(8), hours(16)])
         #expect(result == hours(12))
     }
+    // MARK: - Evenly Spaced Dates
+
+    @Test("evenlySpacedDates divides the range between its bounds")
+    func evenlySpacedDates() {
+        #expect(
+            SortDateGenerator.evenlySpacedDates(count: 3, after: hours(0), before: hours(8))
+                == [hours(2), hours(4), hours(6)]
+        )
+        #expect(SortDateGenerator.evenlySpacedDates(count: 0, after: hours(0), before: hours(8)).isEmpty)
+    }
 }

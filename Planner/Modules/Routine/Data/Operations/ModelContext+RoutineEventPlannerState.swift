@@ -333,7 +333,7 @@ extension ModelContext {
                     predicate: RoutineEventPlannerState.carryOverStates(
                         todaystamp: todaystamp
                     ),
-                    sortBy: [SortDescriptor(\.sortDate, order: .reverse)]
+                    sortBy: [SortDescriptor(\.sortDate)]
                 )
             )
         } catch {
@@ -343,8 +343,7 @@ extension ModelContext {
             return
         }
 
-        let dayStart = todayStartOfDay.date
-        var upperBound = topSortDate ?? (todayStartOfDay + 1.days).date
+        var carriedStates: [RoutineEventPlannerState] = []
 
         for state in states {
             guard let series = state.series,
@@ -362,12 +361,18 @@ extension ModelContext {
 
             state.time = nil
             state.datestamp = todaystamp
+            carriedStates.append(state)
+        }
 
-            // Place each occurrence above the previous one.
-            state.sortDate = dayStart.addingTimeInterval(
-                upperBound.timeIntervalSince(dayStart) / 2
-            )
-            upperBound = state.sortDate
+        // Place the occurrences together above the bound, keeping their original order.
+        let sortDates = SortDateGenerator.evenlySpacedDates(
+            count: carriedStates.count,
+            after: todayStartOfDay.date,
+            before: topSortDate ?? (todayStartOfDay + 1.days).date
+        )
+
+        for (state, sortDate) in zip(carriedStates, sortDates) {
+            state.sortDate = sortDate
         }
     }
 

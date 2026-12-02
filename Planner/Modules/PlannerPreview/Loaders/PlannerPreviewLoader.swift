@@ -146,12 +146,12 @@ private struct PlannerPreviewItemLoaderView<Content: View>: View {
                     PlannerPreviewItems(
                         sortedBirthdayItems: ekEventLoader.sortedBirthdayItems,
                         sortedChipItems: chipItems,
-                        sortedEkEventItems: ekEventItems.sorted {
-                            $0.sortDate < $1.sortDate
-                        },
+                        sortedEkEventItems: ekEventItems.sorted(
+                            by: PlannerItem.isOrderedBefore
+                        ),
                         sortedPlannerEvents: sortedOwnedPlannerEvents,
                         sortedRoutineEventItems: routineEventItems.sorted(
-                            by: PlannerPreviewItems.isOrderedBefore
+                            by: PlannerItem.isOrderedBefore
                         )
                     )
                 )

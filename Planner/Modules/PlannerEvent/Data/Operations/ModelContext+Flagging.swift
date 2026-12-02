@@ -17,28 +17,29 @@ extension ModelContext {
     ) {
         let todaystamp = todayService.todaystamp
         let todayStartOfDay = todayService.todayStartOfDay
-        let reverseSortedEvents = getReverseSortedCarryOverEvents(
+        let sortedCarriedEvents = getSortedCarryOverEvents(
             todayStartOfDay: todayStartOfDay
         )
 
-        var sortedListEvents = getSortedListEvents(on: todayStartOfDay)
+        let sortedListEvents = getSortedListEvents(on: todayStartOfDay)
 
-        for plannerEvent in reverseSortedEvents {
+        // Place the events together at the top of today, keeping their original order.
+        let sortDates = SortDateGenerator.plannerEventSortDates(
+            count: sortedCarriedEvents.count,
+            at: 0,
+            in: sortedListEvents,
+            startOfDay: todayStartOfDay
+        )
+
+        for (plannerEvent, sortDate) in zip(sortedCarriedEvents, sortDates) {
             plannerEvent.time = nil
             plannerEvent.datestamp = todaystamp
-            plannerEvent.sortDate = SortDateGenerator.plannerEventSortDate(
-                at: 0,
-                in: sortedListEvents,
-                startOfDay: todayStartOfDay
-            )
-
-            // Track the event at its new position in the planner.
-            sortedListEvents.insert(plannerEvent, at: 0)
+            plannerEvent.sortDate = sortDate
         }
 
         carryOverPastFlaggedRoutineEventPlannerStates(
             todayStartOfDay: todayStartOfDay,
-            topSortDate: sortedListEvents.first?.sortDate
+            topSortDate: sortDates.first ?? sortedListEvents.first?.sortDate
         )
 
         safeSave("ModelContext+flagging carryOverPastFlaggedPlannerEvents")
@@ -46,7 +47,7 @@ extension ModelContext {
 
     // MARK: - READ
 
-    func getReverseSortedCarryOverEvents(todayStartOfDay: DateInRegion)
+    func getSortedCarryOverEvents(todayStartOfDay: DateInRegion)
         -> [PlannerEvent]
     {
         do {
@@ -56,13 +57,13 @@ extension ModelContext {
                         todayStartOfDay: todayStartOfDay
                     ),
                     sortBy: [
-                        SortDescriptor(\PlannerEvent.sortDate, order: .reverse)
+                        SortDescriptor(\PlannerEvent.sortDate)
                     ],
                 )
             )
         } catch {
             assertionFailure(
-                "ERROR ModelContext+flagging getReverseSortedCarryOverEvents: \(error)"
+                "ERROR ModelContext+flagging getSortedCarryOverEvents: \(error)"
             )
         }
 
