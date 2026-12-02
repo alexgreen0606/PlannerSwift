@@ -27,7 +27,7 @@ private struct ConfirmationModifier: ViewModifier {
     @Binding var isPresented: Bool
     let config: ConfirmationConfig?
 
-    // MARK: - Body
+    // MARK: Body
 
     func body(content: Content) -> some View {
         if let config {

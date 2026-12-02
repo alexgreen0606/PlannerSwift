@@ -68,7 +68,7 @@ struct RootTabView: View {
 
     @Namespace private var namespace
 
-    // MARK: - Body
+    // MARK: Body
 
     var body: some View {
         ZStack {
@@ -115,50 +115,43 @@ struct RootTabView: View {
             )
 
             // MARK: Default App Landing. Today Planner.
-
-            PlannerContextLoaderView(
-                datestamp: plannerCoverStore.todaystampAtInit,
-                settings: settings
-            ) { context in
-                PlannerRootView(
-                    planner: context.planner,
-                    sortedListItems: context.itemContext.sortedListItems,
-                    sortedChipItems: context.itemContext.sortedChipItems,
-                    sortedBirthdayItems: context.itemContext
-                        .sortedBirthdayItems,
-                    settings: settings
+            plannerRoot(plannerCoverStore.todaystampAtInit)
+                .opacity(
+                    plannerCoverStore.showTodayDefault ? 1 : 0
                 )
-            }
-            .opacity(
-                plannerCoverStore.showTodayDefault ? 1 : 0
-            )
         }
 
         // MARK: Planner Cover
         .fullScreenCover(item: $plannerCoverStore.context) { context in
-            PlannerContextLoaderView(
-                datestamp: context.datestamp,
+            plannerRoot(context.datestamp)
+                .navigationTransition(
+                    .zoom(
+                        sourceID: context.id,
+                        in: namespace
+                    )
+                )
+                .interactiveDismissDisabled(true)
+        }
+    }
+
+    // MARK: View Builder
+
+    private func plannerRoot(_ datestamp: String) -> some View {
+        PlannerContextLoaderView(
+            datestamp: datestamp,
+            settings: settings
+        ) { plannerContext in
+            PlannerRootView(
+                planner: plannerContext.planner,
+                sortedListItems: plannerContext.itemContext
+                    .sortedListItems,
+                sortedChipItems: plannerContext.itemContext
+                    .sortedChipItems,
+                sortedBirthdayItems: plannerContext.itemContext
+                    .sortedBirthdayItems,
                 settings: settings
-            ) { plannerContext in
-                PlannerRootView(
-                    planner: plannerContext.planner,
-                    sortedListItems: plannerContext.itemContext
-                        .sortedListItems,
-                    sortedChipItems: plannerContext.itemContext
-                        .sortedChipItems,
-                    sortedBirthdayItems: plannerContext.itemContext
-                        .sortedBirthdayItems,
-                    settings: settings
-                )
-                .id(context.datestamp)
-            }
-            .navigationTransition(
-                .zoom(
-                    sourceID: context.id,
-                    in: namespace
-                )
             )
-            .interactiveDismissDisabled(true)
+            .id(datestamp)
         }
     }
 }

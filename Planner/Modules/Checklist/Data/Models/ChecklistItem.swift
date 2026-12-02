@@ -175,7 +175,7 @@ extension ChecklistItem {
         return matches
     }
 
-    // MARK: - Values
+    // MARK: Values
 
     var financeVariant: ChecklistItemFinanceVariant {
         get {

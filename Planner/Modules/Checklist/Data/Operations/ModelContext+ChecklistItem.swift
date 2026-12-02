@@ -175,23 +175,24 @@ extension ModelContext {
     ) {
         do {
             try transaction {
-                var sortedDestinationItems = destination.safeItems.sorted {
+                let sortedDestinationItems = destination.safeItems.sorted {
                     $0.sortIndex < $1.sortIndex
                 }
 
-                // Reverse-sort so they are inserted correctly.
+                // Preserve the items' relative order.
                 let sortedItemsToMove = items.sorted {
-                    $0.sortIndex > $1.sortIndex
+                    $0.sortIndex < $1.sortIndex
                 }
 
-                for item in sortedItemsToMove {
-                    // Add item to the top of the new list.
-                    item.sortIndex = generateSortIndex(
-                        index: 0,
-                        sortedItems: sortedDestinationItems
-                    )
+                // Add all items to the top of the new list in one pass.
+                let sortIndices = generateSortIndices(
+                    count: sortedItemsToMove.count,
+                    index: 0,
+                    sortedItems: sortedDestinationItems
+                )
 
-                    sortedDestinationItems.insert(item, at: 0)
+                for (item, sortIndex) in zip(sortedItemsToMove, sortIndices) {
+                    item.sortIndex = sortIndex
 
                     // Note: Assign both references of the relationship.
                     // Otherwise the item may be lost.
@@ -212,32 +213,57 @@ extension ModelContext {
 
 // MARK: - Helpers
 
+@MainActor
 private func generateSortIndex(
     index: Int,
     // May or may not contain the item being placed.
     sortedItems: [ChecklistItem]
 ) -> Double {
-    guard !sortedItems.isEmpty else {
-        return ChecklistsData.SORT_INDEX_SPACING
+    generateSortIndices(
+        count: 1,
+        index: index,
+        sortedItems: sortedItems
+    )[0]
+}
+
+/// Generates evenly spaced, ascending sort indices for several items inserted together at the same index.
+@MainActor
+private func generateSortIndices(
+    count: Int,
+    index: Int,
+    // Should not contain the items being placed.
+    sortedItems: [ChecklistItem]
+) -> [Double] {
+    guard count > 0 else { return [] }
+
+    let index = min(max(index, 0), sortedItems.count)
+
+    if index == sortedItems.count {
+        // Append after the last item (or start fresh in an empty list).
+        let base = sortedItems.last?.sortIndex ?? 0
+        return (1...count).map {
+            base + ChecklistsData.SORT_INDEX_SPACING * Double($0)
+        }
     }
 
-    if index >= sortedItems.count {
-        return sortedItems.last!.sortIndex
-            + ChecklistsData.SORT_INDEX_SPACING
+    func bounds() -> (before: Double, after: Double) {
+        (
+            index == 0 ? 0 : sortedItems[index - 1].sortIndex,
+            sortedItems[index].sortIndex
+        )
     }
 
-    var beforeSortIndex = index == 0 ? 0 : sortedItems[index - 1].sortIndex
-    var afterSortIndex = sortedItems[index].sortIndex
+    var (before, after) = bounds()
+    var interval = (after - before) / Double(count + 1)
 
-    let gap = afterSortIndex - beforeSortIndex
-    if gap < ChecklistsData.MINIMUM_SORT_INDEX_GAP {
+    if interval < ChecklistsData.MINIMUM_SORT_INDEX_GAP {
         normalizeSortIndices(items: sortedItems)
 
-        beforeSortIndex = index == 0 ? 0 : sortedItems[index - 1].sortIndex
-        afterSortIndex = sortedItems[index].sortIndex
+        (before, after) = bounds()
+        interval = (after - before) / Double(count + 1)
     }
 
-    return beforeSortIndex + ((afterSortIndex - beforeSortIndex) / 2)
+    return (1...count).map { before + interval * Double($0) }
 }
 
 @MainActor
