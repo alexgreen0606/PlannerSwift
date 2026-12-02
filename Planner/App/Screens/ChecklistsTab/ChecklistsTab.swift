@@ -1,5 +1,5 @@
 //
-//  ChecklistNavigation.swift
+//  ChecklistsTab.swift
 //  Planner
 //
 //  Created by Alex Green on 12/14/25.
@@ -8,7 +8,7 @@
 import SwiftData
 import SwiftUI
 
-struct ChecklistNavigationView: View {
+struct ChecklistsTabView: View {
     let settings: Settings
 
     @Environment(\.modelContext) private var modelContext
@@ -28,7 +28,7 @@ struct ChecklistNavigationView: View {
         rootFolders.filter { $0.type == .folder }.survivor
     }
 
-    // MARK: - Body
+    // MARK: Body
 
     var body: some View {
         content
@@ -47,8 +47,7 @@ struct ChecklistNavigationView: View {
         if let rootFolder {
             ToastRootView {
                 NavigationStack(path: $folderPath) {
-                    // MARK: Root Folder Root
-
+                    // MARK: Root Folder
                     ChecklistItemLoaderView(
                         stableId: rootFolder.stableId
                     ) { context in
@@ -66,8 +65,7 @@ struct ChecklistNavigationView: View {
                             ChecklistItemLoaderView(
                                 stableId: item.stableId
                             ) { context in
-                                // MARK: Folder Root
-
+                                // MARK: Child Folder
                                 FolderRootView(
                                     folder: context.item,
                                     sortedItems: context.sortedItems,
@@ -108,7 +106,7 @@ struct ChecklistNavigationView: View {
         }
     }
 
-    // MARK: - Functions
+    // MARK: Functions
 
     private func openItem(_ item: ChecklistItem, from source: ChecklistItem) {
         let isInCurrentFolder = source.safeItems.contains(where: {

@@ -83,7 +83,7 @@ struct RootTabView: View {
                 }
             ) {
                 Tab("", systemImage: "list.bullet", value: .checklists) {
-                    ChecklistNavigationView(settings: settings)
+                    ChecklistsTabView(settings: settings)
                 }
 
                 Tab("", systemImage: "suitcase", value: .trips) {

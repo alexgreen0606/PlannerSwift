@@ -14,6 +14,9 @@ extension View {
     func formKeyboardAdornment<Content: View>(
         @ViewBuilder _ content: () -> Content
     ) -> some View {
-        safeAreaInset(edge: .bottom, spacing: 0, content: content)
+        safeAreaInset(edge: .bottom, spacing: 0) {
+            content()
+                .padding(.top, 16)
+        }
     }
 }
