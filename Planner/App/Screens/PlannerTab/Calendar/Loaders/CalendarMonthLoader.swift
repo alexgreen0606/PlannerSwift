@@ -124,7 +124,6 @@ private struct CalendarMonthEventLoaderView<Content: View>: View {
         _ekEventLoader = StateObject(
             wrappedValue: CalendarMonthEkEventLoader(
                 calendarService: calendarService,
-                settings: settings,
                 range: range
             )
         )
@@ -167,7 +166,7 @@ private struct CalendarMonthEventLoaderView<Content: View>: View {
     /// month's day windows move (e.g. planners load with their own regions) or when the visible
     /// calendars change, since neither posts `EKEventStoreChanged`.
     private var reloadKey: String {
-        calendarService.ekEventReloadKey(range: range, settings: settings)
+        calendarService.ekEventReloadKey(range: range)
     }
 
     // MARK: - Body

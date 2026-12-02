@@ -196,12 +196,22 @@ actor SearchService {
         calendarStore: CalendarStore,
         settings: Settings
     ) throws {
+        guard !visibleCalendars.isEmpty else { return }
+
+        var calendars = visibleCalendars
+
+        if !query.calendarIds.isEmpty {
+            calendars = visibleCalendars.filter {
+                query.calendarIds.contains($0.calendarIdentifier)
+            }
+        }
+
         let filteredEkEvents = calendarStore.events(
             in: DateInterval(
                 start: bounds.minStartOfDay.date,
                 end: bounds.endOfBounds
             ),
-            calendars: visibleCalendars
+            calendars: calendars
         )
 
         for ekEvent in filteredEkEvents {

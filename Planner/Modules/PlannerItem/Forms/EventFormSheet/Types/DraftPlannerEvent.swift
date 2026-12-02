@@ -38,13 +38,7 @@ struct DraftPlannerEvent {
         location = plannerEvent.location
         isFlagged = plannerEvent.isFlagged
 
-        if let ekEvent = ekEventStore.getEkEvent(for: plannerEvent) {
-            // Sync draft with calendar event.
-
-            date = ekEvent.startDate
-            hasTime = true
-
-        } else if let time = plannerEvent.time {
+        if let time = plannerEvent.time {
             date = time
             hasTime = true
         } else {

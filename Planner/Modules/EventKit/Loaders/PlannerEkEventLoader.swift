@@ -14,17 +14,14 @@ import SwiftDate
 @MainActor
 final class PlannerEkEventLoader: ObservableObject {
     private let calendarService: CalendarService
-    private let settings: Settings
     private var startOfDay: DateInRegion
     private var cancellables: Set<AnyCancellable> = []
 
     init(
         calendarService: CalendarService,
-        settings: Settings,
         startOfDay: DateInRegion
     ) {
         self.calendarService = calendarService
-        self.settings = settings
         self.startOfDay = startOfDay
 
         reload()
@@ -42,11 +39,11 @@ final class PlannerEkEventLoader: ObservableObject {
     @Published private(set) var sortedListEvents: [EKEvent] = []
 
     /// All-day events on this day, and timed events that span outside of this day.
-    /// Sorted alphabetically.
+    /// Sorted by title.
     @Published private(set) var sortedChipEvents: [EKEvent] = []
 
     /// Birthday calendar events on this day.
-    /// Sorted alphabetically.
+    /// Sorted by title.
     @Published private(set) var sortedBirthdayItems: [PlannerBirthdayItem] =
         []
 
@@ -61,8 +58,7 @@ final class PlannerEkEventLoader: ObservableObject {
         let datestamp = startOfDay.datestamp
 
         let ekEvents = calendarService.fetchEkEvents(
-            in: DateInterval(start: dayStart, end: dayEnd),
-            settings: settings
+            in: DateInterval(start: dayStart, end: dayEnd)
         )
 
         var listEvents: [EKEvent] = []
@@ -128,15 +124,13 @@ final class PlannerEkEventLoader: ObservableObject {
     /// Views observe this to know when to call `update(startOfDay:)`.
     static func reloadKey(
         startOfDay: DateInRegion,
-        calendarService: CalendarService,
-        settings: Settings
+        calendarService: CalendarService
     ) -> String {
         calendarService.ekEventReloadKey(
             range: DateInterval(
                 start: startOfDay.date,
                 end: (startOfDay + 1.days).date
-            ),
-            settings: settings
+            )
         )
     }
 

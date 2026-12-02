@@ -40,7 +40,7 @@ struct CalendarServiceTests {
         let harness = try CalendarTestHarness(store: store)
 
         #expect(harness.calendarTitles.isEmpty)
-        #expect(harness.calendarService.visibleCalendars(settings: harness.env.settings).isEmpty)
+        #expect(harness.calendarService.sortedVisibleCalendars.isEmpty)
     }
 
     // MARK: - Outside Changes

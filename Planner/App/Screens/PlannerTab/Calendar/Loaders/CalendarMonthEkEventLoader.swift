@@ -20,7 +20,6 @@ import SwiftUI
 @MainActor
 final class CalendarMonthEkEventLoader: ObservableObject {
     private let calendarService: CalendarService
-    private let settings: Settings
     private var range: DateInterval?
     private var loadTask: Task<Void, Never>?
     private var cancellables: Set<AnyCancellable> = []
@@ -36,11 +35,9 @@ final class CalendarMonthEkEventLoader: ObservableObject {
 
     init(
         calendarService: CalendarService,
-        settings: Settings,
         range: DateInterval?
     ) {
         self.calendarService = calendarService
-        self.settings = settings
         self.range = range
 
         reload()
@@ -66,7 +63,7 @@ final class CalendarMonthEkEventLoader: ObservableObject {
     func reload() {
         loadTask?.cancel()
 
-        let calendars = calendarService.visibleCalendars(settings: settings)
+        let calendars = calendarService.sortedVisibleCalendars
 
         // Note: Passing an empty array to the predicate would search all calendars.
         guard let range, !calendars.isEmpty else {

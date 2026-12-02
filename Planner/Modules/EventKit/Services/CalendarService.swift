@@ -116,7 +116,10 @@ final class CalendarService: ObservableObject {
     }
 
     var sortedVisibleCalendars: [EKCalendar] {
-        sortedCalendars
+        guard hasCalendarAccess == true else { return [] }
+
+        return
+            sortedCalendars
             .filter {
                 !settings.isCalendarHidden(calendarId: $0.calendarIdentifier)
             }

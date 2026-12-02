@@ -8,7 +8,6 @@
 import EventKit
 import SwiftUI
 
-/// Mirrors the calendar UI helpers on `PlannerEvent`, reading directly from the `EKEvent`.
 extension EKEvent {
     func calendarColor(accentColor: AccentColor) -> Color {
         if let cgColor = calendar?.cgColor {

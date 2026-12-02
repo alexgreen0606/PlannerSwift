@@ -30,7 +30,6 @@ struct PlannerItemContextLoaderView<Content: View>: View {
         _ekEventLoader = StateObject(
             wrappedValue: PlannerEkEventLoader(
                 calendarService: calendarService,
-                settings: settings,
                 startOfDay: startOfDay
             )
         )
@@ -63,8 +62,7 @@ struct PlannerItemContextLoaderView<Content: View>: View {
     private var ekEventReloadKey: String {
         PlannerEkEventLoader.reloadKey(
             startOfDay: startOfDay,
-            calendarService: calendarService,
-            settings: settings
+            calendarService: calendarService
         )
     }
 

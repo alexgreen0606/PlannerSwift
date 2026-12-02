@@ -23,7 +23,6 @@ final class EkEventPlannerState {
 
     init(
         ekEvent: EKEvent,
-        /// This should always place the event at the top of its earliest planner.
         sortDate: Date
     ) {
         self.externalIdentifier = ekEvent.calendarItemExternalIdentifier

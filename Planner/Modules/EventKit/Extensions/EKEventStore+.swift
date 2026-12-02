@@ -8,42 +8,6 @@
 import EventKit
 
 extension EKEventStore {
-    func getEkEvent(for plannerEvent: PlannerEvent) -> EKEvent? {
-        guard let eKEventContext = plannerEvent.eKEventContext
-        else {
-            return nil
-        }
-
-        if let existing = eKEventContext.ekEvent {
-            return existing
-        }
-
-        let startDate = eKEventContext.startDate
-        let calendarItemExternalIdentifier = eKEventContext
-            .calendarItemExternalIdentifier
-
-        let ekEvent = getEkEvent(
-            identifier: calendarItemExternalIdentifier,
-            startDate: startDate
-        )
-
-        eKEventContext.ekEvent = ekEvent
-
-        return ekEvent
-    }
-
-    func getEkEvent(identifier: String, startDate: Date) -> EKEvent? {
-        return events(
-            matching: predicateForEvents(
-                withStart: startDate,
-                end: startDate.addingTimeInterval(60),
-                calendars: nil
-            )
-        ).first {
-            $0.calendarItemExternalIdentifier == identifier
-        }
-    }
-
     func attemptUpdateEvent(_ event: EKEvent)
         -> /// Returns the success of the update attempt.
         Bool

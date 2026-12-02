@@ -72,7 +72,7 @@ extension Planner {
         datestamp.startOfDay(in: region(settings: settings))
     }
 
-    // MARK: - Location Variables
+    // MARK: Location Variables
 
     func location(settings: Settings)
         /// nil means the device location is used and hasn't loaded yet.

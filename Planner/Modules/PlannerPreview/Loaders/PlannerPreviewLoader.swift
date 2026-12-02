@@ -90,7 +90,6 @@ private struct PlannerPreviewItemLoaderView<Content: View>: View {
         _ekEventLoader = StateObject(
             wrappedValue: PlannerEkEventLoader(
                 calendarService: calendarService,
-                settings: settings,
                 startOfDay: startOfDay
             )
         )
@@ -115,8 +114,7 @@ private struct PlannerPreviewItemLoaderView<Content: View>: View {
     private var ekEventReloadKey: String {
         PlannerEkEventLoader.reloadKey(
             startOfDay: startOfDay,
-            calendarService: calendarService,
-            settings: settings
+            calendarService: calendarService
         )
     }
 

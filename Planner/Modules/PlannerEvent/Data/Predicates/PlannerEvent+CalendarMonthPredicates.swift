@@ -17,9 +17,9 @@ extension PlannerEvent {
         maxDatestamp: String
     ) -> Predicate<PlannerEvent> {
         #Predicate<PlannerEvent> { event in
-            if event.eKEventContext != nil {
+            if event.eKEventContext != nil || event.routineEventRecordContext != nil {
 
-                // MARK: Legacy calendar-backed events. Skip.
+                // MARK: Legacy calendar-backed events/routine events. Skip.
 
                 return false
 

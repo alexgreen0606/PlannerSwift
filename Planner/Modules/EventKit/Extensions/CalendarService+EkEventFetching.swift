@@ -13,29 +13,22 @@ import Foundation
 /// Shared EventKit reads used by the planner and calendar loaders.
 extension CalendarService {
 
-    // MARK: - Calendars
-
-    /// The calendars to read events from.
-    func visibleCalendars(settings: Settings) -> [EKCalendar] {
-        guard hasCalendarAccess == true else { return [] }
-
-        return sortedVisibleCalendars
-    }
-
     // MARK: - Events
 
     /// Every event in the visible calendars that overlaps the range.
-    func fetchEkEvents(in range: DateInterval, settings: Settings) -> [EKEvent] {
-        calendarStore.events(
+    func fetchEkEvents(in range: DateInterval) -> [EKEvent] {
+        guard !sortedVisibleCalendars.isEmpty else { return [] }
+        
+        return calendarStore.events(
             in: range,
-            calendars: visibleCalendars(settings: settings)
+            calendars: sortedVisibleCalendars
         )
     }
 
     /// Changes when the range moves and/or when the visible calendars change.
     /// Views observe this to know when to reload, since neither change posts `EKEventStoreChanged`.
-    func ekEventReloadKey(range: DateInterval?, settings: Settings) -> String {
-        let calendarIds = visibleCalendars(settings: settings)
+    func ekEventReloadKey(range: DateInterval?) -> String {
+        let calendarIds = sortedVisibleCalendars
             .map(\.calendarIdentifier)
             .sorted()
             .joined(separator: ",")
