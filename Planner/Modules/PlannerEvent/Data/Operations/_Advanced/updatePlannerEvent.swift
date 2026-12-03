@@ -14,9 +14,8 @@ extension ModelContext {
         _ sourcePlannerEvent: PlannerEvent?,
         with draftPlannerEvent: DraftPlannerEvent,
         destinationDatestamp: String,
-        sourcePlanner: Planner?,
-        /// The position of a newly created event. Defaults to the draft's date.
-        newEventSortDate: Date? = nil,
+        /// The positions of a newly created event. Empty places it at the top of its planners.
+        newEventSortDates: [String: Date] = [:],
         todayService: TodayService,
         settings: Settings,
     ) -> /// The datestamps the event is now in.
@@ -26,13 +25,15 @@ extension ModelContext {
             sourcePlannerEvent
             ?? PlannerEvent(
                 datestamp: destinationDatestamp,
-                sortDate: newEventSortDate ?? draftPlannerEvent.date
+                sortDates: newEventSortDates
             )
 
         // MARK: Save draft to planner event.
 
         event.title = draftPlannerEvent.title.trimmed
         event.notes = draftPlannerEvent.notes.trimmed
+        event.location = draftPlannerEvent.location
+        event.isFlagged = draftPlannerEvent.isFlagged
 
         if draftPlannerEvent.hasTime {
             event.time = draftPlannerEvent.date
@@ -42,29 +43,18 @@ extension ModelContext {
             event.time = nil
         }
 
-        event.location = draftPlannerEvent.location
-        event.isFlagged = draftPlannerEvent.isFlagged
-
-        // MARK: Delete stale calendar context if one exists.
-
-        safeDelete(event.eKEventContext, skipSave: true)
-        event.eKEventContext = nil
-
-        // MARK: Place the event at the top of its planner if it has moved days.
+        // MARK: Clear the event's sort dates if it has moved days.
 
         let destinationDatestamps = ensureValidPlannerEventPosition(
             for: event,
-            sourceDatestamp: sourcePlanner?.datestamp,
             todayStartOfDay: todayService.todayStartOfDay,
             settings: settings
         )
 
-        // MARK: Persist changes into the model context.
-        insertIfNeeded(event)
-
         // Note: Saving the context here will delete the location.
         // Allow the context to auto-save when ready.
-
+        
+        insertIfNeeded(event)
         return destinationDatestamps
     }
 }

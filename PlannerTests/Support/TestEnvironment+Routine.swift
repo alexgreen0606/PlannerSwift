@@ -114,17 +114,21 @@ extension TestEnvironment {
     /// All of the planner's list items (planner events and routine events), sorted like
     /// `PlannerItemContextLoaderView.mergeItems`.
     func sortedPlannerItems(daysFromToday days: Int) -> [PlannerItem] {
-        let events = listEvents(daysFromToday: days).map { PlannerItem(plannerEvent: $0) }
+        let startOfDay = todayStartOfDay + days.days
+
+        let events = listEvents(daysFromToday: days).map {
+            PlannerItem(plannerEvent: $0, startOfDay: startOfDay)
+        }
         let routine = routineOccurrences(daysFromToday: days).map {
-            PlannerItem(routineEventOccurrence: $0)
+            PlannerItem(routineEventOccurrence: $0, startOfDay: startOfDay)
         }
 
-        return (events + routine).sorted { $0.sortDate < $1.sortDate }
+        return (events + routine).sorted(by: PlannerItem.isOrderedBefore)
     }
 
     /// Runs the placement that happens when the planner `days` from today is opened.
     func openPlanner(daysFromToday days: Int) {
-        context.placeRoutineEventItems(
+        context.placePlannerItems(
             in: sortedPlannerItems(daysFromToday: days),
             startOfDay: todayStartOfDay + days.days,
             todaystamp: todaystamp

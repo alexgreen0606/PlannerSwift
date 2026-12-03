@@ -7,19 +7,24 @@
 
 import EventKit
 import SwiftData
+import SwiftDate
 import SwiftUI
 
 /// Pairs each calendar event with its persisted Planner state (if any).
 struct EkEventPlannerStateLoaderView<Content: View>: View {
     private let ekEvents: [EKEvent]
+    private let startOfDay: DateInRegion?
     private let content: ([PlannerItem]) -> Content
 
     init(
         ekEvents: [EKEvent],
+        /// The planner the items are listed in. Nil outside a planner list.
+        startOfDay: DateInRegion?,
         matching: EkEventPlannerStateMatching = .exactOccurrences,
         @ViewBuilder content: @escaping ([PlannerItem]) -> Content
     ) {
         self.ekEvents = ekEvents
+        self.startOfDay = startOfDay
         self.content = content
 
         let predicate: Predicate<EkEventPlannerState> =
@@ -58,7 +63,8 @@ struct EkEventPlannerStateLoaderView<Content: View>: View {
 
             return PlannerItem(
                 ekEvent: ekEvent,
-                state: state
+                state: state,
+                startOfDay: startOfDay
             )
         }
     }

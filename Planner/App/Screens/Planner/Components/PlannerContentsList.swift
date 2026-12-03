@@ -124,7 +124,6 @@ struct PlannerContentsListView: View {
             in: planner,
             startOfDay: startOfDay,
             plannerLocation: plannerLocation,
-            todaystamp: todayService.todaystamp,
             ekEventStore: calendarService.ekEventStore,
             showToast: showToast,
             todayService: todayService,

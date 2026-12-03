@@ -85,7 +85,9 @@ struct PlannerPreviewContext {
         var timedUniqueEvents: [PlannerItem] = []
         var untimedUniqueEvents: [PlannerItem] = []
 
-        for event in items.sortedPlannerEvents {
+        for item in items.sortedPlannerEventItems {
+            guard let event = item.plannerEvent else { continue }
+
             if let activeQuery {
                 guard
                     event.searchQueryScore(activeQuery, in: datestamp) != nil
@@ -93,8 +95,6 @@ struct PlannerPreviewContext {
             } else {
                 guard !event.isCompleted else { continue }
             }
-
-            let item = PlannerItem(plannerEvent: event)
 
             if event.time != nil {
                 timedUniqueEvents.append(item)

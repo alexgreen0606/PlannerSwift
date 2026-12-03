@@ -66,7 +66,7 @@ extension DraftRoutineEventSeries {
         version.weekdays = weekdays
     }
 
-    // MARK: - Helpers
+    // MARK: Helpers
 
     /// Now, rounded down to the start of the hour, stored as a UTC wall-clock time.
     static func defaultDate() -> Date {

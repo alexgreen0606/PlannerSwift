@@ -52,12 +52,12 @@ extension RoutineEventOccurrence {
         return series.placement(for: weekday)
     }
 
-    /// True when the occurrence must be placed near its routine siblings: it was never placed, or the
-    /// series has moved within its routine since it was placed.
+    /// True when the occurrence was placed, but its series has moved within its routine since, so it
+    /// must be placed near its routine siblings again.
     ///
     /// Matches the legacy routine sync: completed, customized, and past occurrences keep their position.
-    func needsRoutinePlacement(todaystamp: String) -> Bool {
-        guard let state = currentState else { return true }
+    func hasMovedInRoutineSincePlaced(todaystamp: String) -> Bool {
+        guard let state = currentState else { return false }
 
         return !state.isCompleted
             && !state.isCustomized
@@ -101,10 +101,6 @@ extension RoutineEventOccurrence {
 
     // MARK: Planner State
 
-    var sortDate: Date {
-        currentState?.sortDate ?? Self.unplacedSortDate(on: originStartOfDay)
-    }
-
     var isCompleted: Bool {
         currentState?.isCompleted ?? false
     }
@@ -118,24 +114,21 @@ extension RoutineEventOccurrence {
         (startOfDay + 1.days).date.addingTimeInterval(-1)
     }
 
-    // MARK: - Mutation
+    // MARK: Mutation
 
     /// Returns the occurrence's planner state, creating one if it doesn't exist yet.
     @MainActor
     @discardableResult
-    func ensureState(
-        /// Used only when a new state must be created.
-        sortDate: Date? = nil
-    ) -> RoutineEventPlannerState {
+    func ensureState() -> RoutineEventPlannerState {
         // Note: The captured state may be stale (ex: created by another loader of this planner).
         if let currentState {
             return currentState
         }
 
+        // Note: Has no position yet. Its planner places it when it loads.
         let newState = RoutineEventPlannerState(
             series: series,
-            originDatestamp: originDatestamp,
-            sortDate: sortDate ?? self.sortDate
+            originDatestamp: originDatestamp
         )
         newState.placementMoveId = routinePlacement?.moveId
 

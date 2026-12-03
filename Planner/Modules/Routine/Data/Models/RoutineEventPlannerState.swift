@@ -23,13 +23,13 @@ final class RoutineEventPlannerState {
         [\.time]
     )
 
-    // MARK: - Identity
+    // MARK: Identity
     // An occurrence is identified by its series and origin day.
 
     /// The day the series generated the occurrence. Never changes, even when the occurrence moves.
     var originDatestamp: String = ""
 
-    // MARK: Parent
+    // MARK: Sibling
     /// The series that generated the occurrence. Not cascade-deleted, so completed history
     /// survives the series.
     ///
@@ -38,14 +38,15 @@ final class RoutineEventPlannerState {
     /// a past day, and its upcoming states are deleted with it.
     var series: RoutineEventSeries?
 
-    // MARK: - Planner State
+    // MARK: Planner State
 
     /// Controlled by drag-and-drop. No relation to the occurrence's time.
-    var sortDate: Date = Date.now
+    /// See `PlannerPositioned`.
+    var sortDates: [String: Date] = [:]
 
     /// The series' routine `RoutineEventPlacement.moveId` when the occurrence was last placed.
     /// When the series is moved within its routine, the IDs differ and the occurrence is placed again
-    /// near its routine siblings (see `needsRoutinePlacement`).
+    /// near its routine siblings (see `hasMovedInRoutineSincePlaced`).
     var placementMoveId: UUID?
 
     var isCompleted: Bool = false
@@ -55,7 +56,7 @@ final class RoutineEventPlannerState {
     /// Note: `isDeleted` is reserved by SwiftData.
     var isRemoved: Bool = false
 
-    // MARK: - Customized Content
+    // MARK: Customized Content
 
     /// When false, the occurrence's content comes from the series version active on its origin day,
     /// and the content fields below are ignored.
@@ -82,12 +83,9 @@ final class RoutineEventPlannerState {
 
     init(
         series: RoutineEventSeries,
-        originDatestamp: String,
-        /// Near the occurrence's routine siblings in the planner, otherwise at the bottom.
-        sortDate: Date
+        originDatestamp: String
     ) {
         self.originDatestamp = originDatestamp
-        self.sortDate = sortDate
 
         self.series = series
         series.plannerStates.safeAppend(self)
@@ -96,14 +94,14 @@ final class RoutineEventPlannerState {
 
 // MARK: - Extension Helpers
 
-extension RoutineEventPlannerState {
+extension RoutineEventPlannerState: PlannerPositioned {
     /// True when the generated occurrence should not be shown.
     /// Converted occurrences are shown through their calendar event instead.
     var hidesOccurrence: Bool {
         isRemoved || ekEventExternalIdentifier != nil
     }
 
-    // MARK: - Planner Membership
+    // MARK: Planner Membership
 
     /// True when the occurrence is shown in the given planner.
     /// Uncustomized occurrences always stay in the planner they were generated in.
@@ -132,7 +130,7 @@ extension RoutineEventPlannerState {
         return (datestamp ?? originDatestamp) < todayStartOfDay.datestamp
     }
 
-    // MARK: - Customization
+    // MARK: Customization
 
     /// Copies the series content into the state so the occurrence stops syncing with its series.
     /// Call before applying an edit, and on completion. Does nothing if already customized.

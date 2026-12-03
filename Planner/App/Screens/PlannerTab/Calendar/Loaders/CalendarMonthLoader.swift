@@ -136,8 +136,7 @@ private struct CalendarMonthEventLoaderView<Content: View>: View {
                 end: range?.end ?? .distantPast,
                 minDatestamp: validDatestamps.min() ?? "",
                 maxDatestamp: validDatestamps.max() ?? ""
-            ),
-            sort: \.sortDate
+            )
         )
 
         // Note: Generic routine occurrences are never shown on the calendar, so only
@@ -148,8 +147,7 @@ private struct CalendarMonthEventLoaderView<Content: View>: View {
                 end: range?.end ?? .distantPast,
                 minDatestamp: validDatestamps.min() ?? "",
                 maxDatestamp: validDatestamps.max() ?? ""
-            ),
-            sort: \.sortDate
+            )
         )
     }
     
@@ -175,6 +173,7 @@ private struct CalendarMonthEventLoaderView<Content: View>: View {
         // Note: Matches by identifier so the predicate stays small across a whole month.
         EkEventPlannerStateLoaderView(
             ekEvents: ekEventLoader.ekEvents,
+            startOfDay: nil,
             matching: .externalIdentifiers
         ) { ekEventItems in
             CalendarMonthLayoutView(

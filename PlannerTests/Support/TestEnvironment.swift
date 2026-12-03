@@ -103,7 +103,9 @@ struct TestEnvironment {
     ) -> PlannerEvent {
         let event = PlannerEvent(
             datestamp: datestamp(daysFromToday: days),
-            sortDate: time(daysFromToday: days, hour: hour)
+            sortDates: [
+                datestamp(daysFromToday: days): time(daysFromToday: days, hour: hour)
+            ]
         )
         event.isFlagged = isFlagged
         event.isCompleted = isCompleted
@@ -119,7 +121,10 @@ struct TestEnvironment {
         isFlagged: Bool = false
     ) -> PlannerEvent {
         let date = time(daysFromToday: days, hour: hour)
-        let event = PlannerEvent(datestamp: datestamp(daysFromToday: days), sortDate: date)
+        let event = PlannerEvent(
+            datestamp: datestamp(daysFromToday: days),
+            sortDates: [datestamp(daysFromToday: days): date]
+        )
         // Timed events are placed by time, not datestamp (matches `updatePlannerEvent`).
         event.time = date
         event.datestamp = nil
@@ -168,7 +173,6 @@ struct TestEnvironment {
             in: planner,
             startOfDay: planner.startOfDay(settings: settings),
             plannerLocation: nil,
-            todaystamp: todaystamp,
             ekEventStore: ekEventStore,
             showToast: toastRecorder.showToast,
             todayService: todayService,
@@ -177,9 +181,35 @@ struct TestEnvironment {
         )
     }
 
-    /// The untimed and timed planner events in the planner `days` away from today, in list order.
+    /// The untimed and timed planner events in the planner `days` away from today, in list order
+    /// (matches `PlannerItemContextLoaderView`).
     func listEvents(daysFromToday days: Int) -> [PlannerEvent] {
-        context.getSortedListEvents(on: todayStartOfDay + days.days)
+        let startOfDay = todayStartOfDay + days.days
+
+        let plannerEvents = (try? context.fetch(
+            FetchDescriptor<PlannerEvent>(predicate: PlannerEvent.listEvents(on: startOfDay))
+        )) ?? []
+
+        return plannerEvents
+            .filter { $0.eKEventContext == nil }
+            .map { PlannerItem(plannerEvent: $0, startOfDay: startOfDay) }
+            .sorted(by: PlannerItem.isOrderedBefore)
+            .compactMap(\.plannerEvent)
+    }
+
+    /// The planner event, listed in the planner `days` away from today.
+    func item(_ plannerEvent: PlannerEvent, daysFromToday days: Int) -> PlannerItem {
+        PlannerItem(plannerEvent: plannerEvent, startOfDay: todayStartOfDay + days.days)
+    }
+
+    /// The routine event occurrence, listed in the planner `days` away from today.
+    func item(_ occurrence: RoutineEventOccurrence, daysFromToday days: Int) -> PlannerItem {
+        PlannerItem(routineEventOccurrence: occurrence, startOfDay: todayStartOfDay + days.days)
+    }
+
+    /// The model's position in the planner `days` away from today. Nil when it hasn't been placed there.
+    func sortDate(of model: PlannerPositioned, daysFromToday days: Int) -> Date? {
+        model.sortDate(in: datestamp(daysFromToday: days))
     }
 }
 

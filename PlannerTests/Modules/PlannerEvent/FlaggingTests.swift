@@ -40,13 +40,13 @@ struct FlaggingTests {
     func flagFutureUntimedEventStays() throws {
         let env = try TestEnvironment()
         let event = env.makeUntimedEvent(daysFromToday: 5)
-        let originalSortDate = event.sortDate
+        let originalSortDate = env.sortDate(of: event, daysFromToday: 5)
 
-        env.setFlagInline(true, on: PlannerItem(plannerEvent: event), in: env.planner(daysFromToday: 5))
+        env.setFlagInline(true, on: env.item(event, daysFromToday: 5), in: env.planner(daysFromToday: 5))
 
         #expect(event.isFlagged)
         #expect(event.datestamp == env.datestamp(daysFromToday: 5))
-        #expect(event.sortDate == originalSortDate)
+        #expect(env.sortDate(of: event, daysFromToday: 5) == originalSortDate)
         expectNoToast(env)
     }
 
@@ -56,7 +56,7 @@ struct FlaggingTests {
         let time = env.time(daysFromToday: 3, hour: 14)
         let event = env.makeTimedEvent(daysFromToday: 3, hour: 14)
 
-        env.setFlagInline(true, on: PlannerItem(plannerEvent: event), in: env.planner(daysFromToday: 3))
+        env.setFlagInline(true, on: env.item(event, daysFromToday: 3), in: env.planner(daysFromToday: 3))
 
         #expect(event.isFlagged)
         #expect(event.time == time)
@@ -68,12 +68,12 @@ struct FlaggingTests {
     func flagTodayEventStays() throws {
         let env = try TestEnvironment()
         let event = env.makeUntimedEvent(daysFromToday: 0)
-        let originalSortDate = event.sortDate
+        let originalSortDate = env.sortDate(of: event, daysFromToday: 0)
 
-        env.setFlagInline(true, on: PlannerItem(plannerEvent: event), in: env.planner(daysFromToday: 0))
+        env.setFlagInline(true, on: env.item(event, daysFromToday: 0), in: env.planner(daysFromToday: 0))
 
         #expect(event.datestamp == env.todaystamp)
-        #expect(event.sortDate == originalSortDate)
+        #expect(env.sortDate(of: event, daysFromToday: 0) == originalSortDate)
         expectNoToast(env)
     }
 
@@ -83,7 +83,7 @@ struct FlaggingTests {
         let time = env.time(daysFromToday: 0, hour: 0.5)
         let event = env.makeTimedEvent(daysFromToday: 0, hour: 0.5)
 
-        env.setFlagInline(true, on: PlannerItem(plannerEvent: event), in: env.planner(daysFromToday: 0))
+        env.setFlagInline(true, on: env.item(event, daysFromToday: 0), in: env.planner(daysFromToday: 0))
 
         #expect(event.time == time)
         expectNoToast(env)
@@ -96,7 +96,7 @@ struct FlaggingTests {
         let env = try TestEnvironment()
         let event = env.makeUntimedEvent(daysFromToday: -3)
 
-        env.setFlagInline(true, on: PlannerItem(plannerEvent: event), in: env.planner(daysFromToday: -3))
+        env.setFlagInline(true, on: env.item(event, daysFromToday: -3), in: env.planner(daysFromToday: -3))
 
         #expect(event.isFlagged)
         #expect(event.datestamp == env.todaystamp)
@@ -111,7 +111,7 @@ struct FlaggingTests {
         let env = try TestEnvironment()
         let event = env.makeTimedEvent(daysFromToday: -1, hour: 9)
 
-        env.setFlagInline(true, on: PlannerItem(plannerEvent: event), in: env.planner(daysFromToday: -1))
+        env.setFlagInline(true, on: env.item(event, daysFromToday: -1), in: env.planner(daysFromToday: -1))
 
         #expect(event.time == nil)
         #expect(event.datestamp == env.todaystamp)
@@ -119,17 +119,23 @@ struct FlaggingTests {
         expectCarriedOverToast(env)
     }
 
-    @Test("An event carried to today is placed at the top of today's planner")
+    @Test("An event carried to today is placed at the top of today's planner when it opens")
     func carriedEventIsPlacedAtTopOfToday() throws {
         let env = try TestEnvironment()
         let morning = env.makeUntimedEvent(daysFromToday: 0, hour: 9)
         let afternoon = env.makeUntimedEvent(daysFromToday: 0, hour: 15)
         let pastEvent = env.makeUntimedEvent(daysFromToday: -2)
 
-        env.setFlagInline(true, on: PlannerItem(plannerEvent: pastEvent), in: env.planner(daysFromToday: -2))
+        env.setFlagInline(true, on: env.item(pastEvent, daysFromToday: -2), in: env.planner(daysFromToday: -2))
+
+        // The event left its old planner, so its position there is dropped.
+        #expect(env.sortDate(of: pastEvent, daysFromToday: -2) == nil)
+        #expect(env.sortDate(of: pastEvent, daysFromToday: 0) == nil)
+
+        env.openPlanner(daysFromToday: 0)
 
         #expect(env.listEvents(daysFromToday: 0) == [pastEvent, morning, afternoon])
-        #expect(pastEvent.sortDate >= env.todayStartOfDay.date)
+        #expect(try #require(env.sortDate(of: pastEvent, daysFromToday: 0)) >= env.todayStartOfDay.date)
     }
 
     @Test("Flagging a completed event in the past leaves it in its planner")
@@ -137,7 +143,7 @@ struct FlaggingTests {
         let env = try TestEnvironment()
         let event = env.makeUntimedEvent(daysFromToday: -3, isCompleted: true)
 
-        env.setFlagInline(true, on: PlannerItem(plannerEvent: event), in: env.planner(daysFromToday: -3))
+        env.setFlagInline(true, on: env.item(event, daysFromToday: -3), in: env.planner(daysFromToday: -3))
 
         #expect(event.isFlagged)
         #expect(event.datestamp == env.datestamp(daysFromToday: -3))
@@ -150,17 +156,17 @@ struct FlaggingTests {
     func unflagEventStays(daysFromToday: Int) throws {
         let env = try TestEnvironment()
         let event = env.makeUntimedEvent(daysFromToday: daysFromToday, isFlagged: true)
-        let originalSortDate = event.sortDate
+        let originalSortDate = env.sortDate(of: event, daysFromToday: daysFromToday)
 
         env.setFlagInline(
             false,
-            on: PlannerItem(plannerEvent: event),
+            on: env.item(event, daysFromToday: daysFromToday),
             in: env.planner(daysFromToday: daysFromToday)
         )
 
         #expect(!event.isFlagged)
         #expect(event.datestamp == env.datestamp(daysFromToday: daysFromToday))
-        #expect(event.sortDate == originalSortDate)
+        #expect(env.sortDate(of: event, daysFromToday: daysFromToday) == originalSortDate)
         expectNoToast(env)
     }
 
@@ -168,15 +174,16 @@ struct FlaggingTests {
     func unflagCarriedEventStaysInToday() throws {
         let env = try TestEnvironment()
         let event = env.makeUntimedEvent(daysFromToday: -2)
-        env.setFlagInline(true, on: PlannerItem(plannerEvent: event), in: env.planner(daysFromToday: -2))
-        let carriedSortDate = event.sortDate
+        env.setFlagInline(true, on: env.item(event, daysFromToday: -2), in: env.planner(daysFromToday: -2))
+        env.openPlanner(daysFromToday: 0)
+        let carriedSortDate = env.sortDate(of: event, daysFromToday: 0)
 
         let toastsAfterFlag = env.toastRecorder.toasts.count
-        env.setFlagInline(false, on: PlannerItem(plannerEvent: event), in: env.planner(daysFromToday: 0))
+        env.setFlagInline(false, on: env.item(event, daysFromToday: 0), in: env.planner(daysFromToday: 0))
 
         #expect(!event.isFlagged)
         #expect(event.datestamp == env.todaystamp)
-        #expect(event.sortDate == carriedSortDate)
+        #expect(env.sortDate(of: event, daysFromToday: 0) == carriedSortDate)
         #expect(env.toastRecorder.toasts.count == toastsAfterFlag)
     }
 
@@ -186,7 +193,7 @@ struct FlaggingTests {
         let time = env.time(daysFromToday: 2, hour: 18)
         let event = env.makeTimedEvent(daysFromToday: 2, hour: 18, isFlagged: true)
 
-        env.setFlagInline(false, on: PlannerItem(plannerEvent: event), in: env.planner(daysFromToday: 2))
+        env.setFlagInline(false, on: env.item(event, daysFromToday: 2), in: env.planner(daysFromToday: 2))
 
         #expect(event.time == time)
         expectNoToast(env)
@@ -212,7 +219,6 @@ struct FlaggingTests {
             event,
             with: draft,
             destinationDatestamp: planner.datestamp,
-            sourcePlanner: planner,
             todayService: env.todayService,
             settings: env.settings
         )
@@ -253,7 +259,6 @@ struct FlaggingTests {
             event,
             with: draft,
             destinationDatestamp: planner.datestamp,
-            sourcePlanner: planner,
             todayService: env.todayService,
             settings: env.settings
         )
@@ -284,7 +289,7 @@ struct FlaggingTests {
         let completed = env.makeUntimedEvent(daysFromToday: -2, isFlagged: true, isCompleted: true)
         let futureFlagged = env.makeUntimedEvent(daysFromToday: 2, isFlagged: true)
 
-        env.context.carryOverPastFlaggedPlannerEvents(todayService: env.todayService)
+        env.context.carryOverFlaggedEvents(todayService: env.todayService, ekEventStore: env.ekEventStore)
 
         #expect(env.listEvents(daysFromToday: 0) == [olderFlagged, newerFlagged, todayEvent])
         #expect(newerFlagged.time == nil)
@@ -298,12 +303,12 @@ struct FlaggingTests {
     func carryOverWithNothingToCarry() throws {
         let env = try TestEnvironment()
         let todayEvent = env.makeUntimedEvent(daysFromToday: 0)
-        let originalSortDate = todayEvent.sortDate
+        let originalSortDate = env.sortDate(of: todayEvent, daysFromToday: 0)
 
-        env.context.carryOverPastFlaggedPlannerEvents(todayService: env.todayService)
+        env.context.carryOverFlaggedEvents(todayService: env.todayService, ekEventStore: env.ekEventStore)
 
         #expect(env.listEvents(daysFromToday: 0) == [todayEvent])
-        #expect(todayEvent.sortDate == originalSortDate)
+        #expect(env.sortDate(of: todayEvent, daysFromToday: 0) == originalSortDate)
     }
 
     // MARK: - Routine Event Occurrences
@@ -315,7 +320,7 @@ struct FlaggingTests {
 
         env.setFlagInline(
             true,
-            on: PlannerItem(routineEventOccurrence: occurrence),
+            on: env.item(occurrence, daysFromToday: -2),
             in: env.planner(daysFromToday: -2)
         )
 
@@ -334,7 +339,7 @@ struct FlaggingTests {
 
         env.setFlagInline(
             true,
-            on: PlannerItem(routineEventOccurrence: occurrence),
+            on: env.item(occurrence, daysFromToday: 2),
             in: env.planner(daysFromToday: 2)
         )
 
@@ -361,7 +366,7 @@ struct FlaggingTests {
 
         env.setFlagInline(
             false,
-            on: PlannerItem(routineEventOccurrence: occurrence),
+            on: env.item(occurrence, daysFromToday: 1),
             in: env.planner(daysFromToday: 1)
         )
 
@@ -376,14 +381,14 @@ struct FlaggingTests {
         let env = try TestEnvironment()
 
         // The occurrence was loaded before its flagged state reached the planner's query
-        // (see the stale-state note in `placeRoutineEventItems`), so `occurrence.state` is nil
+        // (see the stale-state note in `placePlannerItems`), so `occurrence.state` is nil
         // while a flagged state is stored on the series.
         let occurrence = env.makeRoutineOccurrence(daysFromToday: 1)
         occurrence.ensureState().isFlagged = true
 
         env.setFlagInline(
             false,
-            on: PlannerItem(routineEventOccurrence: occurrence),
+            on: env.item(occurrence, daysFromToday: 1),
             in: env.planner(daysFromToday: 1)
         )
 

@@ -196,31 +196,38 @@ struct SortDateGeneratorTests {
         #expect(result[0] > events[4].sortDate && result[0] < events[5].sortDate)
     }
 
-    // MARK: - Planner Event Caller
+    // MARK: - Positioned Caller
 
-    @Test("plannerEventSortDate writes normalized dates back onto PlannerEvents")
-    func plannerEventCallerNormalizes() throws {
+    @Test("Sort dates are read from and written to one planner's position")
+    func positionedCallerUsesOnePlanner() throws {
         let container = try ModelContainer(
             for: PlannerEvent.self,
             configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         )
         let context = container.mainContext
+        let datestamp = startOfDay.datestamp
+        let otherDatestamp = "2026-12-02"
 
         let events = [
-            PlannerEvent(datestamp: "2026-12-01", sortDate: hours(10)),
-            PlannerEvent(datestamp: "2026-12-01", sortDate: hours(10)),
+            PlannerEvent(datestamp: datestamp, sortDates: [datestamp: hours(10), otherDatestamp: hours(1)]),
+            PlannerEvent(datestamp: datestamp, sortDates: [datestamp: hours(10), otherDatestamp: hours(2)]),
         ]
         events.forEach(context.insert)
 
-        let result = SortDateGenerator.plannerEventSortDate(
+        let result = SortDateGenerator.generateSortDate(
             at: 1,
             in: events,
-            startOfDay: startOfDay
+            startOfDay: startOfDay,
+            getSortDate: { $0.sortDate(in: datestamp)! },
+            setSortDate: { $0.setSortDate($1, in: datestamp) }
         )
 
-        #expect(events.map(\.sortDate) == [hours(8), hours(16)])
+        #expect(events.map { $0.sortDate(in: datestamp) } == [hours(8), hours(16)])
         #expect(result == hours(12))
+        // Positions in other planners are untouched.
+        #expect(events.map { $0.sortDate(in: otherDatestamp) } == [hours(1), hours(2)])
     }
+
     // MARK: - Evenly Spaced Dates
 
     @Test("evenlySpacedDates divides the range between its bounds")

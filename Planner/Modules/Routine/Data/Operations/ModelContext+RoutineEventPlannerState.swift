@@ -10,60 +10,32 @@ import SwiftData
 import SwiftDate
 
 extension ModelContext {
-    // MARK: - CREATE
+    // MARK: CREATE
 
-    /// Places every routine event occurrence in the planner that needs it: occurrences without a
-    /// `RoutineEventPlannerState` yet (which creates one), and occurrences whose series moved within
-    /// its routine since they were placed.
+    /// Places routine event occurrences near their routine siblings in the planner. When no
+    /// siblings have been placed, they're placed at the bottom of the planner, in routine order.
     ///
-    /// Occurrences are placed near their routine siblings in the planner. When no siblings have
-    /// been placed, they're placed at the bottom of the planner, in routine order.
+    /// Note: Called by `placePlannerItems`. Does not save the context.
     @MainActor
-    func placeRoutineEventItems(
-        /// All of the planner's list items, sorted by sortDate.
-        in sortedItems: [PlannerItem],
-        startOfDay: DateInRegion,
-        todaystamp: String
+    func placeRoutineEventOccurrences(
+        _ unplacedOccurrences: [RoutineEventOccurrence],
+        /// The planner's placed items, sorted. Should not contain the occurrences.
+        in sortedPlacedItems: [PlannerItem],
+        /// All of the planner's list items.
+        allItems: [PlannerItem],
+        startOfDay: DateInRegion
     ) {
         let datestamp = startOfDay.datestamp
 
-        guard let weekday = Weekday.forDatestamp(datestamp) else { return }
+        guard !unplacedOccurrences.isEmpty,
+            let weekday = Weekday.forDatestamp(datestamp)
+        else { return }
 
-        var placedItems: [PlannerItem] = []
-        var unplacedOccurrences: [RoutineEventOccurrence] = []
-
-        for item in sortedItems {
-            guard let itemOccurrence = item.routineEventOccurrence else {
-                placedItems.append(item)
-                continue
-            }
-
-            // Note: The item's state may be stale (e.g. inserted by another loader of this planner
-            // but not yet picked up by its query).
-            let occurrence = RoutineEventOccurrence(
-                series: itemOccurrence.series,
-                originDatestamp: itemOccurrence.originDatestamp,
-                originStartOfDay: itemOccurrence.originStartOfDay,
-                state: itemOccurrence.state
-                    ?? itemOccurrence.series.plannerState(
-                        on: itemOccurrence.originDatestamp
-                    )
-            )
-
-            guard occurrence.needsRoutinePlacement(todaystamp: todaystamp)
-            else {
-                placedItems.append(item)
-                continue
-            }
-
-            unplacedOccurrences.append(occurrence)
-        }
-
-        guard !unplacedOccurrences.isEmpty else { return }
+        var placedItems = sortedPlacedItems
 
         // The planner's generated occurrences, in the weekday's routine order.
         let routineSortedSeriesIds =
-            sortedItems
+            allItems
             .compactMap(\.routineEventOccurrence)
             .filter { $0.originDatestamp == datestamp }
             .map(\.series)
@@ -80,12 +52,22 @@ extension ModelContext {
         }
 
         for occurrence in routineSortedUnplacedOccurrences {
-            let targetIndex = generateRoutineEventOccurrenceIndex(
-                near: occurrence.series.stableId,
-                routineSortedSeriesIds: routineSortedSeriesIds,
-                originDatestamp: occurrence.originDatestamp,
-                in: placedItems
-            )
+            // Place near its routine siblings. Defaults to the bottom of the planner.
+            let targetIndex =
+                generateNeighborIndex(
+                    near: occurrence.series.stableId,
+                    in: routineSortedSeriesIds
+                ) { siblingSeriesId in
+                    placedItems.firstIndex {
+                        guard let sibling = $0.routineEventOccurrence else {
+                            return false
+                        }
+
+                        return sibling.series.stableId == siblingSeriesId
+                            && sibling.originDatestamp
+                                == occurrence.originDatestamp
+                    }
+                } ?? placedItems.count
 
             let sortDate = SortDateGenerator.plannerItemSortDate(
                 at: targetIndex,
@@ -94,8 +76,8 @@ extension ModelContext {
                 modelContext: self
             )
 
-            let state = occurrence.ensureState(sortDate: sortDate)
-            state.sortDate = sortDate
+            let state = occurrence.ensureState()
+            state.setSortDate(sortDate, in: datestamp)
             state.placementMoveId = occurrence.routinePlacement?.moveId
 
             // Track the occurrence at its position so later occurrences can be placed near it.
@@ -106,16 +88,15 @@ extension ModelContext {
                         originDatestamp: occurrence.originDatestamp,
                         originStartOfDay: occurrence.originStartOfDay,
                         state: state
-                    )
+                    ),
+                    startOfDay: startOfDay
                 ),
                 at: targetIndex
             )
         }
-
-        safeSave("ModelContext+RoutineEventPlannerState placeRoutineEventItems")
     }
 
-    // MARK: - UPDATE
+    // MARK: UPDATE
 
     /// Saves the event form to a routine event occurrence.
     /// The occurrence is only customized when its content changes.
@@ -124,7 +105,6 @@ extension ModelContext {
         _ occurrence: RoutineEventOccurrence,
         with draftPlannerEvent: DraftPlannerEvent,
         destinationDatestamp: String,
-        sourcePlanner: Planner?,
         todayService: TodayService,
         settings: Settings
     ) -> /// The datestamps the occurrence is now in.
@@ -166,7 +146,6 @@ extension ModelContext {
 
         return ensureValidRoutineEventPlannerStatePosition(
             for: occurrence,
-            sourceDatestamp: sourcePlanner?.datestamp,
             todayStartOfDay: todayService.todayStartOfDay,
             settings: settings
         )
@@ -207,7 +186,6 @@ extension ModelContext {
 
         let datestamps = ensureValidRoutineEventPlannerStatePosition(
             for: occurrence,
-            sourceDatestamp: planner.datestamp,
             todayStartOfDay: todayService.todayStartOfDay,
             settings: settings
         )
@@ -242,7 +220,6 @@ extension ModelContext {
 
         let datestamps = ensureValidRoutineEventPlannerStatePosition(
             for: occurrence,
-            sourceDatestamp: sourceDatestamp,
             todayStartOfDay: todayStartOfDay,
             settings: settings
         )
@@ -252,15 +229,13 @@ extension ModelContext {
         return !datestamps.contains(sourceDatestamp)
     }
 
-    // TODO: should we just make the sort date nil instead of running this synchronously
-    
-    /// Ensures that moved occurrences end up at the top of their new planner day, and that flagged,
-    /// incomplete, past occurrences are carried into today (matches `ensureValidPlannerEventPosition`).
+    /// Drops the occurrence's positions in planners it left, so planners it moved into place it at
+    /// their top when they load. Also carries flagged, incomplete, past occurrences into today
+    /// (matches `ensureValidPlannerEventPosition`).
     @MainActor
     func ensureValidRoutineEventPlannerStatePosition(
         for occurrence: RoutineEventOccurrence,
-        sourceDatestamp: String? = nil,
-        todayStartOfDay: DateInRegion? = nil,
+        todayStartOfDay: DateInRegion,
         settings: Settings
     ) -> /// The datestamps the occurrence is now in.
         Set<String>
@@ -268,8 +243,7 @@ extension ModelContext {
         let state = occurrence.ensureState()
 
         // Carry flagged, incomplete, past occurrences into today.
-        if let todayStartOfDay,
-            state.isFlagged,
+        if state.isFlagged,
             !state.isCompleted,
             state.isPast(todayStartOfDay: todayStartOfDay)
         {
@@ -279,50 +253,36 @@ extension ModelContext {
             state.datestamp = todayStartOfDay.datestamp
         }
 
-        guard state.isCustomized else {
-            // Uncustomized occurrences never leave the planner they were generated in.
-            return [state.originDatestamp]
-        }
+        let datestamps: Set<String> = {
+            guard state.isCustomized else {
+                // Uncustomized occurrences never leave the planner they were generated in.
+                return [state.originDatestamp]
+            }
 
-        let sortedStartsOfDays = getSortedPlannerStartOfDays(
-            for: state.time,
-            datestamp: state.datestamp ?? state.originDatestamp,
-            settings: settings
-        )
+            return Set(
+                getSortedPlannerStartOfDays(
+                    for: state.time,
+                    datestamp: state.datestamp ?? state.originDatestamp,
+                    settings: settings
+                ).map(\.datestamp)
+            )
+        }()
 
-        guard let earliestStartOfDay = sortedStartsOfDays.first else {
-            return []
-        }
+        state.keepSortDates(in: datestamps)
 
-        let startsOfDaysSet = Set(sortedStartsOfDays.map(\.datestamp))
-
-        if let sourceDatestamp,
-            startsOfDaysSet.contains(sourceDatestamp)
-        {
-            // The occurrence has not moved planners. Reuse its existing sort date.
-            return startsOfDaysSet
-        }
-
-        // Place the occurrence at the top of its earliest planner.
-        state.sortDate = SortDateGenerator.plannerEventSortDate(
-            at: 0,
-            in: getSortedListEvents(on: earliestStartOfDay),
-            startOfDay: earliestStartOfDay
-        )
-
-        return startsOfDaysSet
+        return datestamps
     }
 
-    /// Carries flagged, incomplete routine event occurrences from past planners into today.
-    /// The occurrences are placed at the top of today's planner, below the given bound.
+    /// Moves flagged, incomplete routine event occurrences from past planners into today.
+    /// Their old positions are kept, so the caller can order and place them in today's planner.
     ///
     /// Note: Does not save the context.
     @MainActor
-    func carryOverPastFlaggedRoutineEventPlannerStates(
-        todayStartOfDay: DateInRegion,
-        /// The sort date of the item at the top of today's planner. Nil when today's planner is empty.
-        topSortDate: Date?
-    ) {
+    func carryOverFlaggedRoutineEventPlannerStates(
+        todayStartOfDay: DateInRegion
+    ) -> /// The states moved into today.
+        [RoutineEventPlannerState]
+    {
         let todaystamp = todayStartOfDay.datestamp
 
         let states: [RoutineEventPlannerState]
@@ -332,15 +292,14 @@ extension ModelContext {
                 FetchDescriptor<RoutineEventPlannerState>(
                     predicate: RoutineEventPlannerState.carryOverStates(
                         todaystamp: todaystamp
-                    ),
-                    sortBy: [SortDescriptor(\.sortDate)]
+                    )
                 )
             )
         } catch {
             assertionFailure(
                 "ERROR ModelContext+RoutineEventPlannerState carryOverPastFlaggedRoutineEventPlannerStates: \(error)"
             )
-            return
+            return []
         }
 
         var carriedStates: [RoutineEventPlannerState] = []
@@ -364,76 +323,14 @@ extension ModelContext {
             carriedStates.append(state)
         }
 
-        // Place the occurrences together above the bound, keeping their original order.
-        let sortDates = SortDateGenerator.evenlySpacedDates(
-            count: carriedStates.count,
-            after: todayStartOfDay.date,
-            before: topSortDate ?? (todayStartOfDay + 1.days).date
-        )
-
-        for (state, sortDate) in zip(carriedStates, sortDates) {
-            state.sortDate = sortDate
-        }
+        return carriedStates
     }
 
-    // MARK: - DELETE
+    // MARK: DELETE
 
     /// Removes a routine event occurrence from its planner. The routine is unaffected.
     @MainActor
     func removeRoutineEventOccurrence(_ occurrence: RoutineEventOccurrence) {
         occurrence.ensureState().isRemoved = true
     }
-}
-
-// MARK: - Helpers
-
-/// Finds a position for a routine event occurrence in its planner that places it as close as possible
-/// to its routine siblings. Defaults to the bottom of the planner.
-@MainActor
-private func generateRoutineEventOccurrenceIndex(
-    near seriesId: UUID,
-    /// The series IDs of the planner's generated occurrences, sorted by their weekday routine position.
-    routineSortedSeriesIds: [UUID],
-    /// The day the occurrence was generated on.
-    originDatestamp: String,
-    /// The planner's placed items. Should not contain the occurrence.
-    in sortedItems: [PlannerItem]
-) -> Int {
-    func plannerIndex(of siblingSeriesId: UUID) -> Int? {
-        sortedItems.firstIndex {
-            guard let occurrence = $0.routineEventOccurrence else {
-                return false
-            }
-
-            return occurrence.series.stableId == siblingSeriesId
-                && occurrence.originDatestamp == originDatestamp
-        }
-    }
-
-    guard
-        let routineIndex = routineSortedSeriesIds.firstIndex(of: seriesId)
-    else {
-        return sortedItems.count
-    }
-
-    // Expand outward to find a sibling that has been placed in the planner.
-    for distance in 1..<max(routineSortedSeriesIds.count, 1) {
-        // Place below the upper sibling.
-        let upperIndex = routineIndex - distance
-        if upperIndex >= 0,
-            let index = plannerIndex(of: routineSortedSeriesIds[upperIndex])
-        {
-            return index + 1
-        }
-
-        // Place above the lower sibling.
-        let lowerIndex = routineIndex + distance
-        if lowerIndex < routineSortedSeriesIds.count,
-            let index = plannerIndex(of: routineSortedSeriesIds[lowerIndex])
-        {
-            return index
-        }
-    }
-
-    return sortedItems.count
 }

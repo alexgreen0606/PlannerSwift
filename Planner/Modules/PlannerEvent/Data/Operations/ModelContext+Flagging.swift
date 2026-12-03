@@ -12,42 +12,51 @@ import SwiftUI
 
 extension ModelContext {
     @MainActor
-    func carryOverPastFlaggedPlannerEvents(
-        todayService: TodayService
+    func carryOverFlaggedEvents(
+        todayService: TodayService,
+        ekEventStore: EKEventStore
     ) {
         let todaystamp = todayService.todaystamp
         let todayStartOfDay = todayService.todayStartOfDay
-        let sortedCarriedEvents = getSortedCarryOverEvents(
+
+        let carriedEvents = getCarryOverEvents(
             todayStartOfDay: todayStartOfDay
         )
 
-        let sortedListEvents = getSortedListEvents(on: todayStartOfDay)
-
-        // Place the events together at the top of today, keeping their original order.
-        let sortDates = SortDateGenerator.plannerEventSortDates(
-            count: sortedCarriedEvents.count,
-            at: 0,
-            in: sortedListEvents,
-            startOfDay: todayStartOfDay
-        )
-
-        for (plannerEvent, sortDate) in zip(sortedCarriedEvents, sortDates) {
+        for plannerEvent in carriedEvents {
             plannerEvent.time = nil
             plannerEvent.datestamp = todaystamp
-            plannerEvent.sortDate = sortDate
         }
 
-        carryOverPastFlaggedRoutineEventPlannerStates(
-            todayStartOfDay: todayStartOfDay,
-            topSortDate: sortDates.first ?? sortedListEvents.first?.sortDate
+        let carriedRoutineEventStates =
+            carryOverFlaggedRoutineEventPlannerStates(
+                todayStartOfDay: todayStartOfDay
+            )
+
+        // Note: Ordered by their old positions, so must be sorted before those are dropped.
+        let carriedModels: [PlannerPositioned] =
+            (carriedEvents + carriedRoutineEventStates).sorted {
+                ($0.earliestSortDate ?? .distantFuture)
+                    < ($1.earliestSortDate ?? .distantFuture)
+            }
+
+        for model in carriedModels {
+            model.keepSortDates(in: [todaystamp])
+        }
+
+        // Place the items together at the top of today, keeping their original order.
+        placeAtTop(
+            carriedModels,
+            on: todayStartOfDay,
+            ekEventStore: ekEventStore
         )
 
-        safeSave("ModelContext+flagging carryOverPastFlaggedPlannerEvents")
+        safeSave("ModelContext+flagging carryOverFlaggedEvents")
     }
 
     // MARK: - READ
 
-    func getSortedCarryOverEvents(todayStartOfDay: DateInRegion)
+    func getCarryOverEvents(todayStartOfDay: DateInRegion)
         -> [PlannerEvent]
     {
         do {
@@ -55,15 +64,12 @@ extension ModelContext {
                 FetchDescriptor<PlannerEvent>(
                     predicate: PlannerEvent.carryOverEvents(
                         todayStartOfDay: todayStartOfDay
-                    ),
-                    sortBy: [
-                        SortDescriptor(\PlannerEvent.sortDate)
-                    ],
+                    )
                 )
             )
         } catch {
             assertionFailure(
-                "ERROR ModelContext+flagging getSortedCarryOverEvents: \(error)"
+                "ERROR ModelContext+flagging getCarryOverEvents: \(error)"
             )
         }
 

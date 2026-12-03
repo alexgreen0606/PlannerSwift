@@ -200,17 +200,7 @@ extension ModelContext {
 
             let startOfDay = planner.startOfDay(settings: settings)
 
-            let eventExistsInPlanner = {
-                if let endTime,
-                    startOfDay.includes(startTime: time, endTime: endTime)
-                {
-                    return true
-                }
-
-                return time.belongsToPlanner(startOfDay: startOfDay)
-            }()
-
-            if eventExistsInPlanner {
+            if startOfDay.includes(startTime: time, endTime: endTime) {
                 sortedStartOfDays.append(startOfDay)
             }
         }

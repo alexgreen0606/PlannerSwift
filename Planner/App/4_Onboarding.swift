@@ -211,8 +211,9 @@ struct OnboardingView: View {
     }
 
     private func carryOverFlaggedEvents() {
-        modelContext.carryOverPastFlaggedPlannerEvents(
-            todayService: todayService
+        modelContext.carryOverFlaggedEvents(
+            todayService: todayService,
+            ekEventStore: calendarService.ekEventStore
         )
     }
 

@@ -10,7 +10,7 @@ import SwiftData
 
 extension ModelContext {
     /// Converts legacy calendar-backed `PlannerEvent`s (those with an `EKEventContext`) into
-    /// `EkEventPlannerState`s, carrying over their `sortDate` and `isCompleted`, then deletes them.
+    /// `EkEventPlannerState`s, carrying over their `sortDates` and `isCompleted`, then deletes them.
     ///
     /// Idempotent: once no legacy events remain, this is a single empty fetch. It is intentionally
     /// run on every launch rather than gated behind a flag, because CloudKit can deliver legacy
@@ -44,13 +44,11 @@ extension ModelContext {
 
             // If the event no longer exists in the calendar, the legacy record is simply dropped.
             if let ekEvent = findEkEvent(for: context, in: ekEventStore) {
-                let state = ensureEkEventPlannerState(
-                    for: ekEvent,
-                    sortDate: plannerEvent.sortDate
-                )
+                let state = ensureEkEventPlannerState(for: ekEvent)
 
                 // The legacy record is the source of truth for state created before this ran.
-                state.sortDate = plannerEvent.sortDate
+                // Note: Its positions were converted by `migrateLegacySortDates`.
+                state.sortDates = plannerEvent.sortDates
                 state.isCompleted = plannerEvent.isCompleted
             }
 

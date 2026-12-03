@@ -24,7 +24,7 @@ struct PlannerPreviewContentView: View {
         context.isSearching
     }
 
-    // MARK: - Body
+    // MARK: Body
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -44,7 +44,7 @@ struct PlannerPreviewContentView: View {
         .padding(.top, 8)
     }
 
-    // MARK: - View Builders
+    // MARK: View Builders
 
     @ViewBuilder
     private var tripInfo: some View {
@@ -116,7 +116,7 @@ private struct PlannerPreviewItemList: View {
     let hideLowerDivider: Bool
     let settings: Settings
 
-    // MARK: - Body
+    // MARK: Body
 
     var body: some View {
         ForEach(items) { item in

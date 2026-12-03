@@ -36,7 +36,6 @@ struct RoutineEventFormView: View {
         )
     }
 
-
     @Environment(\.showToast) private var showToast
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext

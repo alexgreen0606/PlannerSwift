@@ -18,7 +18,8 @@ extension ModelContext {
         /// Limits the deletion to occurrences that originated on these weekdays. Nil deletes all.
         on weekdays: Set<Weekday>? = nil,
         todaystamp: String
-    ) -> /// External identifiers of calendar events the deleted occurrences were converted into.
+    )
+        -> /// External identifiers of calendar events the deleted occurrences were converted into.
         Set<String>
     {
         var externalCalendarIds: Set<String> = []
@@ -56,8 +57,8 @@ extension ModelContext {
             externalIdentifiers: externalIds,
             onOrAfter: todayStartOfDay.date
         )
-    }
 
-    // Note: Don't save the context.
-    // This is only ever called as part of a larger pipeline.
+        // Note: Don't save the context.
+        // This is only ever called as part of a larger pipeline.
+    }
 }

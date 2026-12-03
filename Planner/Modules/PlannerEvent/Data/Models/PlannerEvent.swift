@@ -24,17 +24,21 @@ final class PlannerEvent {
     /// Must be set when an event doesn't have a time.
     var datestamp: String?
 
-    /// Controlled by drag-and-drop.
-    /// No relation to the event's time.
-    var sortDate: Date = Date.now
+    /// Controlled by drag-and-drop. No relation to the event's time.
+    /// See `PlannerPositioned`.
+    var sortDates: [String: Date] = [:]
 
     // MARK: Sibling
     var location: Location?
 
     // MARK: Untimed Event
-    init(datestamp: String, sortDate: Date) {
+    init(
+        datestamp: String,
+        /// Empty when the event hasn't been placed in a planner yet.
+        sortDates: [String: Date] = [:]
+    ) {
         self.datestamp = datestamp
-        self.sortDate = sortDate
+        self.sortDates = sortDates
     }
 
     // MARK: - Legacy
@@ -46,6 +50,10 @@ final class PlannerEvent {
     //   `RoutineEventSeries`. Remove along with `_Deprecated/Routine_Original/`.
     // - `eKEventContext`: calendar events stored as planner events, replaced by `EkEventPlannerState`.
     //   Remove along with `_Deprecated/ListItem_Original/EKEventContext.swift`.
+    // - `sortDate`: one position shared by every planner, replaced by `sortDates`. Read only by
+    //   `migrateLegacySortDates`. Remove along with it.
+
+    var sortDate: Date = Date.now
 
     // MARK: Parent
     var routineEventRecordContext: RoutineEventRecordContext?
@@ -57,3 +65,7 @@ final class PlannerEvent {
     )
     var eKEventContext: EKEventContext?
 }
+
+// MARK: - Extension Helpers
+
+extension PlannerEvent: PlannerPositioned {}

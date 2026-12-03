@@ -41,7 +41,7 @@ struct PlannerRoutineEventLoaderView<Content: View>: View {
     @Query private var activeVersions: [RoutineEventVersion]
     @Query private var states: [RoutineEventPlannerState]
 
-    // MARK: - Body
+    // MARK: Body
 
     var body: some View {
         content(
@@ -131,7 +131,8 @@ extension Array where Element == RoutineEventVersion {
                             originDatestamp: datestamp,
                             originStartOfDay: startOfDay,
                             state: state
-                        )
+                        ),
+                        startOfDay: startOfDay
                     )
                 )
             }
@@ -157,7 +158,8 @@ extension Array where Element == RoutineEventVersion {
                             in: startOfDay.region
                         ),
                         state: state
-                    )
+                    ),
+                    startOfDay: startOfDay
                 )
             )
         }

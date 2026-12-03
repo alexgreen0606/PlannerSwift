@@ -370,7 +370,6 @@ struct PlannerEventFormView: View {
                 plannerEvent,
                 with: draftPlannerEvent,
                 destinationDatestamp: dateInRegion.datestamp,
-                sourcePlanner: planner,
                 todayService: todayService,
                 settings: settings
             )
@@ -388,12 +387,12 @@ struct PlannerEventFormView: View {
                 existing: state,
                 with: draftPlannerEvent,
                 destinationDatestamp: dateInRegion.datestamp,
-                sourcePlanner: planner,
                 todayService: todayService,
                 settings: settings
             )
 
         case .routineEvent:
+            // Should be handled above.
             return
         }
 
@@ -416,7 +415,6 @@ struct PlannerEventFormView: View {
             occurrence,
             with: draftPlannerEvent,
             destinationDatestamp: dateInRegion.datestamp,
-            sourcePlanner: planner,
             todayService: todayService,
             settings: settings
         )

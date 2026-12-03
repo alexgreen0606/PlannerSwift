@@ -24,7 +24,6 @@ extension ModelContext {
         existing state: EkEventPlannerState?,
         with draftPlannerEvent: DraftPlannerEvent,
         destinationDatestamp: String,
-        sourcePlanner: Planner?,
         todayService: TodayService,
         settings: Settings
     ) -> /// The datestamps the item is now in.
@@ -33,7 +32,7 @@ extension ModelContext {
         let calendarState = state ?? getEkEventPlannerState(for: ekEvent)
 
         // Read the Planner data before the state is deleted.
-        let sortDate = calendarState?.sortDate
+        let sortDates = calendarState?.sortDates ?? [:]
         let isCompleted = calendarState?.isCompleted ?? false
 
         if let calendarState {
@@ -47,8 +46,8 @@ extension ModelContext {
 
             occurrenceState.ekEventExternalIdentifier = nil
 
-            if let sortDate {
-                occurrenceState.sortDate = sortDate
+            if !sortDates.isEmpty {
+                occurrenceState.sortDates = sortDates
             }
 
             // Completed occurrences keep their content, even if the routine changes later.
@@ -63,7 +62,6 @@ extension ModelContext {
                 occurrence,
                 with: draftPlannerEvent,
                 destinationDatestamp: destinationDatestamp,
-                sourcePlanner: sourcePlanner,
                 todayService: todayService,
                 settings: settings
             )
@@ -75,8 +73,7 @@ extension ModelContext {
             nil,
             with: draftPlannerEvent,
             destinationDatestamp: destinationDatestamp,
-            sourcePlanner: sourcePlanner,
-            newEventSortDate: sortDate,
+            newEventSortDates: sortDates,
             todayService: todayService,
             settings: settings
         )

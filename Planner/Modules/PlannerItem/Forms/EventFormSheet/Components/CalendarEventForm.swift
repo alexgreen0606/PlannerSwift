@@ -41,7 +41,6 @@ struct CalendarEventFormView: View {
         )
         .tint(accentColor.swiftUiColor)
         .ignoresSafeArea()
-        .navigationBarBackButtonHidden(true)
         .toolbar {
             ToolbarSpacer(placement: .bottomBar)
 
@@ -53,7 +52,6 @@ struct CalendarEventFormView: View {
                 .fontWeight(.medium)
             }
         }
-        .interactiveDismissDisabled(true)
     }
 
     // MARK: - Functions
@@ -121,29 +119,33 @@ struct CalendarEventFormView: View {
     }
 
     private func handleSave(_ savedEvent: EKEvent) {
+        // Note: Includes planners the event only spans into as a chip, so no "moved" toast is
+        // shown while the event is still visible in the source planner.
         let destinationDatestamps = modelContext.calendarEventDatestamps(
             for: savedEvent,
             settings: settings
         )
-
-        let staysInPlanner = destinationDatestamps.contains(planner.datestamp)
+        let listedDatestamps = modelContext.listedCalendarEventDatestamps(
+            for: savedEvent,
+            settings: settings
+        )
 
         switch item.source {
         case .plannerEvent(let plannerEvent):
             // MARK: Planner event moved into the calendar. Carry over its Planner-only data.
 
             let isCompleted = plannerEvent.isCompleted
-            let sortDate = plannerEvent.sortDate
+            let sortDates = plannerEvent.sortDates
 
             modelContext.delete(plannerEvent)
 
             if !savedEvent.isAllDay {
                 let state = modelContext.ensureEkEventPlannerState(
-                    for: savedEvent,
-                    sortDate: sortDate
+                    for: savedEvent
                 )
 
-                state.sortDate = sortDate
+                state.sortDates = sortDates
+                state.keepSortDates(in: listedDatestamps)
                 state.isCompleted = isCompleted
             }
 
@@ -158,11 +160,11 @@ struct CalendarEventFormView: View {
 
             if !savedEvent.isAllDay {
                 let state = modelContext.ensureEkEventPlannerState(
-                    for: savedEvent,
-                    sortDate: occurrenceState.sortDate
+                    for: savedEvent
                 )
 
-                state.sortDate = occurrenceState.sortDate
+                state.sortDates = occurrenceState.sortDates
+                state.keepSortDates(in: listedDatestamps)
                 state.isCompleted = occurrenceState.isCompleted
             }
 
@@ -174,13 +176,13 @@ struct CalendarEventFormView: View {
                     ?? modelContext.getEkEventPlannerState(for: sourceEkEvent)
             else { break }
 
-            if staysInPlanner {
-                // Keep the state matched to the event if its occurrence date moved.
-                state.recurrenceOccurrenceDate = savedEvent.occurrenceDate
-            } else {
-                // The event left this planner. Let it sort by its start time in its new planner.
-                modelContext.delete(state)
-            }
+            // Keeps the event's Planner data (ex: completion). Planners it moved into place it at
+            // their top when they load.
+            modelContext.relinkEkEventPlannerState(
+                state,
+                to: savedEvent,
+                settings: settings
+            )
         }
 
         modelContext.safeSave("CalendarEventForm handleSave")

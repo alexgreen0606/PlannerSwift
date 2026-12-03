@@ -52,6 +52,11 @@ struct PlannerApp: App {
     @AppStorage("appColorScheme") private var appColorScheme = AppColorScheme
         .dark
 
+    init() {
+        // Note: Runs before any planner loads (see `migrateLegacySortDates`).
+        modelContainer.mainContext.migrateLegacySortDates()
+    }
+
     @StateObject private var locationService = LocationService()
     @StateObject private var locationSearchService = LocationSearchService()
 

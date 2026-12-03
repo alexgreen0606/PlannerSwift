@@ -18,15 +18,24 @@ final class EkEventPlannerState {
     var externalIdentifier: String = ""
     var recurrenceOccurrenceDate: Date?
 
-    var sortDate: Date = Date.now
+    /// Controlled by drag-and-drop. See `PlannerPositioned`.
+    var sortDates: [String: Date] = [:]
     var isCompleted: Bool = false
 
-    init(
-        ekEvent: EKEvent,
-        sortDate: Date
-    ) {
+    init(ekEvent: EKEvent) {
         self.externalIdentifier = ekEvent.calendarItemExternalIdentifier
         self.recurrenceOccurrenceDate = ekEvent.occurrenceDate
-        self.sortDate = sortDate
     }
+
+    // MARK: - Legacy
+
+    // Old approach: one position shared by every planner, replaced by `sortDates`. Never read or
+    // write this in new code. It stays in the schema so existing CloudKit records still load and
+    // `migrateLegacySortDates` can convert them. Remove along with that migration.
+
+    var sortDate: Date = Date.now
 }
+
+// MARK: - Extension Helpers
+
+extension EkEventPlannerState: PlannerPositioned {}

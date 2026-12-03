@@ -20,6 +20,8 @@ struct RoutineTests {
     func saveForm(
         _ env: TestEnvironment,
         series: RoutineEventSeries,
+        /// The routine the form was opened from.
+        sourceSortedItems: [RoutineEventItem] = [],
         edit: (inout DraftRoutineEventSeries) -> Void
     ) {
         var draft = DraftRoutineEventSeries(series: series, todaystamp: env.todaystamp)
@@ -28,7 +30,7 @@ struct RoutineTests {
         env.context.updateRoutineEventSeries(
             series,
             with: draft,
-            sourceSortedItems: [],
+            sourceSortedItems: sourceSortedItems,
             todayStartOfDay: env.todayStartOfDay,
             ekEventStore: env.ekEventStore
         )
@@ -37,7 +39,10 @@ struct RoutineTests {
     func setCompleted(_ env: TestEnvironment, _ occurrence: RoutineEventOccurrence, _ isCompleted: Bool) {
         ListItemToggleState<PlannerItem>
             .completion(modelContext: { env.context })
-            .setIsToggled(PlannerItem(routineEventOccurrence: occurrence), isCompleted)
+            .setIsToggled(
+                PlannerItem(routineEventOccurrence: occurrence, startOfDay: occurrence.originStartOfDay),
+                isCompleted
+            )
     }
 
     func seriesCount(_ env: TestEnvironment) -> Int {
@@ -155,7 +160,6 @@ struct RoutineTests {
             occurrence,
             with: draft,
             destinationDatestamp: planner.datestamp,
-            sourcePlanner: planner,
             todayService: env.todayService,
             settings: env.settings
         )
@@ -181,7 +185,6 @@ struct RoutineTests {
             occurrence,
             with: draft,
             destinationDatestamp: planner.datestamp,
-            sourcePlanner: planner,
             todayService: env.todayService,
             settings: env.settings
         )
@@ -207,7 +210,6 @@ struct RoutineTests {
             occurrence,
             with: draft,
             destinationDatestamp: planner.datestamp,
-            sourcePlanner: planner,
             todayService: env.todayService,
             settings: env.settings
         )
@@ -216,7 +218,7 @@ struct RoutineTests {
     /// Edits one day's routine event title inline in the planner list, then commits it.
     func editTitleInline(_ env: TestEnvironment, _ series: RoutineEventSeries, daysFromToday days: Int, to title: String) {
         let planner = env.planner(daysFromToday: days)
-        let item = PlannerItem(routineEventOccurrence: env.occurrence(of: series, daysFromToday: days))
+        let item = env.item(env.occurrence(of: series, daysFromToday: days), daysFromToday: days)
         let draft = PlannerItemDraft(item: item)
         draft.title = title
         draft.commit(to: item)
@@ -226,7 +228,6 @@ struct RoutineTests {
             in: planner,
             startOfDay: planner.startOfDay(settings: env.settings),
             plannerLocation: nil,
-            todaystamp: env.todaystamp,
             ekEventStore: env.ekEventStore,
             showToast: env.toastRecorder.showToast,
             todayService: env.todayService,
@@ -311,7 +312,6 @@ struct RoutineTests {
             occurrence,
             with: draft,
             destinationDatestamp: planner.datestamp,
-            sourcePlanner: planner,
             todayService: env.todayService,
             settings: env.settings
         )
@@ -531,6 +531,59 @@ struct RoutineTests {
         #expect(env.routineTitles(daysFromToday: -6).isEmpty)
     }
 
+    @Test("A weekday added to a routine event places it near its source routine neighbors")
+    func addedWeekdayPlacedNearSourceNeighbors() throws {
+        let env = try TestEnvironment()
+        let today = env.weekday(daysFromToday: 0)
+        let tomorrow = env.weekday(daysFromToday: 1)
+        env.makeSeries(title: "A", weekdays: [today, tomorrow])
+        let x = env.makeSeries(title: "X", weekdays: [today])
+        env.makeSeries(title: "B", weekdays: [today, tomorrow])
+
+        saveForm(env, series: x, sourceSortedItems: env.routineItems(for: today)) {
+            $0.weekdays.insert(tomorrow)
+        }
+
+        #expect(env.routineItems(for: tomorrow).map(\.title) == ["A", "X", "B"])
+    }
+
+    @Test("A weekday added to a routine event places it by its nearest neighbor in that weekday's routine")
+    func addedWeekdayPlacedByNearestSharedNeighbor() throws {
+        let env = try TestEnvironment()
+        let today = env.weekday(daysFromToday: 0)
+        let tomorrow = env.weekday(daysFromToday: 1)
+        // Today: A, M, X, B. Tomorrow: A, C, B.
+        env.makeSeries(title: "A", weekdays: [today, tomorrow])
+        env.makeSeries(title: "C", weekdays: [tomorrow])
+        env.makeSeries(title: "M", weekdays: [today])
+        let x = env.makeSeries(title: "X", weekdays: [today])
+        env.makeSeries(title: "B", weekdays: [today, tomorrow])
+
+        saveForm(env, series: x, sourceSortedItems: env.routineItems(for: today)) {
+            $0.weekdays.insert(tomorrow)
+        }
+
+        // M isn't in tomorrow's routine, so B (one below) wins over A (two above).
+        #expect(env.routineItems(for: tomorrow).map(\.title) == ["A", "C", "X", "B"])
+    }
+
+    @Test("A weekday added to a routine event with no shared neighbors places it at the top of that routine")
+    func addedWeekdayWithoutSharedNeighborsGoesToTop() throws {
+        let env = try TestEnvironment()
+        let today = env.weekday(daysFromToday: 0)
+        let tomorrow = env.weekday(daysFromToday: 1)
+        env.makeSeries(title: "A", weekdays: [today])
+        env.makeSeries(title: "C", weekdays: [tomorrow])
+        let x = env.makeSeries(title: "X", weekdays: [today])
+        env.makeSeries(title: "D", weekdays: [tomorrow])
+
+        saveForm(env, series: x, sourceSortedItems: env.routineItems(for: today)) {
+            $0.weekdays.insert(tomorrow)
+        }
+
+        #expect(env.routineItems(for: tomorrow).map(\.title) == ["X", "C", "D"])
+    }
+
     @Test("Removing a routine event from one weekday keeps it on its other weekdays")
     func removeFromOneWeekday() throws {
         let env = try TestEnvironment()
@@ -652,6 +705,67 @@ struct RoutineTests {
         #expect(env.plannerOrder(daysFromToday: 0) == ["Errand", "A", "Between", "B"])
     }
 
+    @Test("A routine event added at the top of the routine is placed above its routine neighbor")
+    func addedFirstSeriesPlacedAboveLowerSibling() throws {
+        let env = try TestEnvironment()
+        env.makeUntimedEvent(daysFromToday: 0, hour: 9).title = "Errand"
+        let a = env.makeSeries(title: "A")
+        env.makeSeries(title: "B")
+        env.openPlanner(daysFromToday: 0)
+
+        // Insert "First" above A in the routine.
+        let first = env.makeSeries(title: "First")
+        let weekday = env.weekday(daysFromToday: 0)
+        let aDate = try #require(a.placement(for: weekday)?.sortDate)
+        first.placement(for: weekday)?.move(to: aDate.addingTimeInterval(-60))
+
+        env.openPlanner(daysFromToday: 0)
+
+        #expect(env.plannerOrder(daysFromToday: 0) == ["Errand", "First", "A", "B"])
+    }
+
+    @Test("A routine event added later follows where its neighbor sits in the planner, not the routine")
+    func addedSeriesFollowsSiblingPlannerPosition() throws {
+        let env = try TestEnvironment()
+        env.makeUntimedEvent(daysFromToday: 0, hour: 9).title = "Errand"
+        env.makeSeries(title: "A")
+        let b = env.makeSeries(title: "B")
+        env.openPlanner(daysFromToday: 0)
+
+        // The user drags B above the errand.
+        let state = try #require(b.plannerState(on: env.todaystamp))
+        state.setSortDate(env.time(daysFromToday: 0, hour: 1), in: env.todaystamp)
+
+        // "Last" goes below B in the routine.
+        env.makeSeries(title: "Last")
+
+        env.openPlanner(daysFromToday: 0)
+
+        #expect(env.plannerOrder(daysFromToday: 0) == ["B", "Last", "Errand", "A"])
+    }
+
+    @Test("Several routine events added later are each placed next to their routine neighbors")
+    func severalAddedSeriesPlacedNearSiblings() throws {
+        let env = try TestEnvironment()
+        let a = env.makeSeries(title: "A")
+        let b = env.makeSeries(title: "B")
+        env.openPlanner(daysFromToday: 0)
+
+        // Routine becomes: First, A, Middle, B, Last.
+        let weekday = env.weekday(daysFromToday: 0)
+        let aDate = try #require(a.placement(for: weekday)?.sortDate)
+        let bDate = try #require(b.placement(for: weekday)?.sortDate)
+        let first = env.makeSeries(title: "First")
+        let middle = env.makeSeries(title: "Middle")
+        env.makeSeries(title: "Last")
+        first.placement(for: weekday)?.move(to: aDate.addingTimeInterval(-60))
+        middle.placement(for: weekday)?.move(to: aDate.addingTimeInterval(bDate.timeIntervalSince(aDate) / 2))
+
+        env.openPlanner(daysFromToday: 0)
+
+        #expect(env.plannerOrder(daysFromToday: 0) == ["First", "A", "Middle", "B", "Last"])
+    }
+
     @Test("Opening a planner again doesn't move routine events the user already arranged")
     func placedOccurrencesStayPut() throws {
         let env = try TestEnvironment()
@@ -662,7 +776,7 @@ struct RoutineTests {
 
         // The user drags A above the errand.
         let state = try #require(a.plannerState(on: env.todaystamp))
-        state.sortDate = env.time(daysFromToday: 0, hour: 1)
+        state.setSortDate(env.time(daysFromToday: 0, hour: 1), in: env.todaystamp)
 
         env.openPlanner(daysFromToday: 0)
 
@@ -705,8 +819,8 @@ struct RoutineTests {
         let items = env.routineItems(for: env.weekday(daysFromToday: 0))
         env.context.moveRoutineEventItem(from: 1, to: 0, sortedItems: items)
 
-        #expect(!env.occurrence(of: a, daysFromToday: 0).needsRoutinePlacement(todaystamp: env.todaystamp))
-        #expect(!env.occurrence(of: b, daysFromToday: 0).needsRoutinePlacement(todaystamp: env.todaystamp))
+        #expect(!env.occurrence(of: a, daysFromToday: 0).hasMovedInRoutineSincePlaced(todaystamp: env.todaystamp))
+        #expect(!env.occurrence(of: b, daysFromToday: 0).hasMovedInRoutineSincePlaced(todaystamp: env.todaystamp))
     }
 
     // MARK: - Carry Over
@@ -726,7 +840,7 @@ struct RoutineTests {
 
         env.occurrence(of: future, daysFromToday: 2).ensureState().isFlagged = true
 
-        env.context.carryOverPastFlaggedPlannerEvents(todayService: env.todayService)
+        env.context.carryOverFlaggedEvents(todayService: env.todayService, ekEventStore: env.ekEventStore)
 
         let carried = try #require(flagged.plannerState(on: env.datestamp(daysFromToday: -2)))
         #expect(carried.belongs(toPlannerOn: env.todayStartOfDay))

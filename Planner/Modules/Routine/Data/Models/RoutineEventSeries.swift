@@ -32,7 +32,7 @@ final class RoutineEventSeries {
     )
     var placements: [RoutineEventPlacement]?
 
-    // MARK: Children
+    // MARK: Siblings
     /// Note: Not cascade-deleted, so completed history survives the series.
     @Relationship(inverse: \RoutineEventPlannerState.series)
     var plannerStates: [RoutineEventPlannerState]?
@@ -55,7 +55,7 @@ extension RoutineEventSeries {
         plannerStates ?? []
     }
 
-    // MARK: - Lookup
+    // MARK: Lookup
 
     /// The content of the series on the given day.
     func version(on datestamp: String) -> RoutineEventVersion? {
@@ -98,7 +98,7 @@ extension RoutineEventSeries {
         return matches.first(where: \.isCustomized) ?? matches.first
     }
 
-    // MARK: - Version Splitting
+    // MARK: Version Splitting
 
     /// The version to edit today. If the active version already applied to a past day,
     /// it is ended and a new version starting today is returned.

@@ -14,7 +14,8 @@ extension ModelContext {
     func endRoutineEventSeriesVersions(
         _ series: RoutineEventSeries,
         todaystamp: String
-    ) -> /// External identifiers of calendar events the deleted occurrences were converted into.
+    )
+        -> /// External identifiers of calendar events the deleted occurrences were converted into.
         Set<String>
     {
         let externalCalendarIds = deleteUpcomingRoutineEventPlannerStates(
@@ -58,9 +59,9 @@ extension ModelContext {
             version.endDatestamp = todaystamp
         }
 
+        // Note: Don't save the context.
+        // This is only ever called as part of a larger pipeline.
+
         return externalCalendarIds
     }
-
-    // Note: Don't save the context.
-    // This is only ever called as part of a larger pipeline.
 }

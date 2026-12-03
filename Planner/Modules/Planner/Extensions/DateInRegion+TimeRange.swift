@@ -9,16 +9,19 @@ import Foundation
 import SwiftDate
 
 extension DateInRegion {
+    /// True when an event is in this day: it starts in the day, or (when an end time is given)
+    /// overlaps it.
     func includes(startTime: Date, endTime: Date?)
         -> Bool
     {
         let dayStart = date
         let nextDayStart = (self + 1.days).date
-        
-        guard let endTime else {
-            return startTime >= dayStart && startTime < nextDayStart
-        }
-        
-        return startTime < nextDayStart && endTime > dayStart
+
+        let startsInDay = startTime >= dayStart && startTime < nextDayStart
+
+        guard let endTime else { return startsInDay }
+
+        // Note: Checks the start too, since a zero-length event at the day's start doesn't overlap it.
+        return startsInDay || (startTime < nextDayStart && endTime > dayStart)
     }
 }

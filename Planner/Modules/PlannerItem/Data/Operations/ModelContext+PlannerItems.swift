@@ -30,58 +30,80 @@ extension ModelContext {
 
         let newEvent = PlannerEvent(
             datestamp: startOfDay.datestamp,
-            sortDate: sortDate
+            sortDates: [startOfDay.datestamp: sortDate]
         )
 
         insert(newEvent)
-
         safeSave("ModelContext+plannerItems createPlannerItem")
 
         return .plannerEvent(newEvent.stableId)
     }
 
-    /// Creates an `EkEventPlannerState` for every calendar event in the planner that doesn't have one yet.
+    /// Gives every item in the planner that needs it a position (see `PlannerItem.placement`).
     ///
-    /// A calendar event without a state is assumed to be newly created, so it's placed at the top of the
-    /// first planner to load it. When several new events are placed at once, they're kept in chronological order.
+    /// Items new to the planner are placed together at the top, keeping their current (unplaced)
+    /// order, which is chronological for calendar events. Routine occurrences are then placed near
+    /// their routine siblings.
     @MainActor
-    func placeNewEkEventItems(
-        /// All of the planner's list items, sorted by sortDate. New EKEvents are sorted by startDate.
+    func placePlannerItems(
+        /// All of the planner's list items, sorted by `PlannerItem.isOrderedBefore`.
         in sortedItems: [PlannerItem],
-        startOfDay: DateInRegion
+        startOfDay: DateInRegion,
+        todaystamp: String
     ) {
-        var existingItems: [PlannerItem] = []
-        var newEkEvents: [EKEvent] = []
+        var placedItems: [PlannerItem] = []
+        var topItems: [PlannerItem] = []
+        var routineEventOccurrences: [RoutineEventOccurrence] = []
 
-        // Note: The item's state may be stale (e.g. inserted by another loader of this planner
-        // but not yet picked up by its query). Existing states keep their position.
         for item in sortedItems {
-            guard case .ekEvent(let ekEvent, nil) = item.source,
-                getEkEventPlannerState(for: ekEvent) == nil
-            else {
-                existingItems.append(item)
-                continue
+            // Note: The item's state may be stale (ex: inserted by another loader of this planner
+            // but not yet picked up by its query).
+            let item = currentPlannerItem(item)
+
+            switch item.placement(todaystamp: todaystamp) {
+            case nil:
+                placedItems.append(item)
+            case .top:
+                topItems.append(item)
+            case .nearRoutineSiblings:
+                if let occurrence = item.routineEventOccurrence {
+                    routineEventOccurrences.append(occurrence)
+                }
+            }
+        }
+
+        guard !topItems.isEmpty || !routineEventOccurrences.isEmpty else {
+            return
+        }
+
+        // MARK: Place new items at the top.
+
+        if !topItems.isEmpty {
+            let sortDates = SortDateGenerator.plannerItemSortDates(
+                count: topItems.count,
+                at: 0,
+                in: placedItems,
+                startOfDay: startOfDay,
+                modelContext: self
+            )
+
+            for (item, sortDate) in zip(topItems, sortDates) {
+                setSortDate(sortDate, for: item)
             }
 
-            newEkEvents.append(ekEvent)
+            placedItems = topItems.map(currentPlannerItem) + placedItems
         }
 
-        guard !newEkEvents.isEmpty else { return }
+        // MARK: Place routine occurrences near their siblings.
 
-        // Place the events together at the top, in chronological order.
-        let sortDates = SortDateGenerator.plannerItemSortDates(
-            count: newEkEvents.count,
-            at: 0,
-            in: existingItems,
-            startOfDay: startOfDay,
-            modelContext: self
+        placeRoutineEventOccurrences(
+            routineEventOccurrences,
+            in: placedItems,
+            allItems: sortedItems,
+            startOfDay: startOfDay
         )
 
-        for (ekEvent, sortDate) in zip(newEkEvents, sortDates) {
-            _ = ensureEkEventPlannerState(for: ekEvent, sortDate: sortDate)
-        }
-
-        safeSave("ModelContext+plannerItems placeNewEkEventItems")
+        safeSave("ModelContext+PlannerItems placePlannerItems")
     }
 
     // MARK: - UPDATE
@@ -117,7 +139,6 @@ extension ModelContext {
         in planner: Planner,
         startOfDay: DateInRegion,
         plannerLocation: Location?,
-        todaystamp: String,
         ekEventStore: EKEventStore,
         showToast: (Toast) -> Void,
         todayService: TodayService,
@@ -126,16 +147,21 @@ extension ModelContext {
     ) {
         switch item.source {
         case .plannerEvent(let plannerEvent):
-            handlePlannerEventChange(
+            let datestamps = handlePlannerEventChange(
                 plannerEvent,
                 in: planner,
                 startOfDay: startOfDay,
                 plannerLocation: plannerLocation,
-                todaystamp: todaystamp,
-                showToast: showToast,
                 todayService: todayService,
-                plannerCoverStore: plannerCoverStore,
                 settings: settings
+            )
+
+            showCarriedOverToastIfMoved(
+                datestamps: datestamps,
+                sourceDatestamp: planner.datestamp,
+                todaystamp: todayService.todaystamp,
+                showToast: showToast,
+                plannerCoverStore: plannerCoverStore
             )
 
         case .ekEvent(let ekEvent, _):
@@ -157,7 +183,7 @@ extension ModelContext {
             showCarriedOverToastIfMoved(
                 datestamps: datestamps,
                 sourceDatestamp: planner.datestamp,
-                todaystamp: todaystamp,
+                todaystamp: todayService.todaystamp,
                 showToast: showToast,
                 plannerCoverStore: plannerCoverStore
             )
@@ -176,16 +202,10 @@ extension ModelContext {
     ) -> /// The number of items that were shifted.
         Int
     {
-        // Assemble the items in reverse-chronological ordering so they
-        // are inserted correctly.
-        let reverseSortedItems = items.sorted {
-            $0.sortDate > $1.sortDate
-        }
+        var movedModels: [PlannerPositioned] = []
 
-        var successCount = 0
-
-        for item in reverseSortedItems {
-            if shiftPlannerItem(
+        for item in items.sorted(by: PlannerItem.isOrderedBefore) {
+            if let movedModel = shiftPlannerItem(
                 item,
                 days: days,
                 sourceDatestamp: sourceDatestamp,
@@ -194,13 +214,22 @@ extension ModelContext {
                 ekEventStore: ekEventStore,
                 settings: settings
             ) {
-                successCount += 1
+                movedModels.append(movedModel)
             }
         }
 
-        safeSave("ModelContext+plannerItems shiftPlannerItems")
+        // Place the items together at the top of their new planner, keeping their order.
+        // Note: Any other planner the items landed in places them when it loads.
+        placeAtTop(
+            movedModels,
+            on: getPlanner(for: destinationDatestamp).startOfDay(
+                settings: settings
+            ),
+            ekEventStore: ekEventStore
+        )
 
-        return successCount
+        safeSave("ModelContext+plannerItems shiftPlannerItems")
+        return movedModels.count
     }
 
     @MainActor
@@ -212,7 +241,10 @@ extension ModelContext {
         todayStartOfDay: DateInRegion,
         ekEventStore: EKEventStore,
         settings: Settings
-    ) -> Bool {
+    )
+        -> /// The model holding the item's positions. Nil when the item didn't leave its planner.
+        PlannerPositioned?
+    {
         switch item.source {
         case .plannerEvent(let plannerEvent):
             if let time = plannerEvent.time {
@@ -221,21 +253,19 @@ extension ModelContext {
 
             plannerEvent.datestamp = destinationDatestamp
 
-            // Place the event at the top of its new planner.
-            _ = ensureValidPlannerEventPosition(
+            let datestamps = ensureValidPlannerEventPosition(
                 for: plannerEvent,
-                sourceDatestamp: sourceDatestamp,
                 todayStartOfDay: todayStartOfDay,
                 settings: settings
             )
 
-            // If the datestamp didn't change, this means the event was force-pushed back
-            // to the planner due to a flag (the planner is today's planner).
-            return plannerEvent.datestamp != sourceDatestamp
+            // If the source planner still holds the event, it was force-pushed back
+            // due to a flag (the planner is today's planner).
+            return datestamps.contains(sourceDatestamp) ? nil : plannerEvent
 
         case .ekEvent(let ekEvent, let state):
             guard ekEvent.calendar.allowsContentModifications else {
-                return false
+                return nil
             }
 
             // Shift the start and end dates and save.
@@ -243,16 +273,18 @@ extension ModelContext {
             ekEvent.endDate = ekEvent.endDate + days
 
             guard ekEventStore.attemptUpdateEvent(ekEvent) else {
-                return false
+                return nil
             }
 
-            // Drop the old position so the event is placed at the top of its new planner.
-            deleteEkEventPlannerState(for: ekEvent, existing: state)
+            // Note: Keeps the event's Planner data (ex: completion).
+            let state = ensureEkEventPlannerState(for: ekEvent, existing: state)
 
-            return true
+            relinkEkEventPlannerState(state, to: ekEvent, settings: settings)
+
+            return state
 
         case .routineEvent(let occurrence):
-            return shiftRoutineEventOccurrence(
+            let didMove = shiftRoutineEventOccurrence(
                 occurrence,
                 days: days,
                 sourceDatestamp: sourceDatestamp,
@@ -260,24 +292,68 @@ extension ModelContext {
                 todayStartOfDay: todayStartOfDay,
                 settings: settings
             )
+
+            return didMove ? occurrence.ensureState() : nil
+        }
+    }
+
+    /// Places items that moved into a planner together at its top, in the given order.
+    @MainActor
+    func placeAtTop(
+        _ models: [PlannerPositioned],
+        on startOfDay: DateInRegion,
+        ekEventStore: EKEventStore
+    ) {
+        guard !models.isEmpty else { return }
+
+        let datestamp = startOfDay.datestamp
+        let movedModelIds = Set(models.map { ObjectIdentifier($0) })
+
+        let sortedPlacedModels = getPositionedModels(
+            on: startOfDay,
+            ekEventStore: ekEventStore
+        )
+        .filter {
+            !movedModelIds.contains(ObjectIdentifier($0))
+                && $0.sortDate(in: datestamp) != nil
+        }
+        .sorted {
+            $0.sortDate(in: datestamp)! < $1.sortDate(in: datestamp)!
+        }
+
+        let sortDates = SortDateGenerator.generateSortDates(
+            count: models.count,
+            at: 0,
+            in: sortedPlacedModels,
+            startOfDay: startOfDay,
+            getSortDate: { $0.sortDate(in: datestamp)! },
+            setSortDate: { $0.setSortDate($1, in: datestamp) }
+        )
+
+        for (model, sortDate) in zip(models, sortDates) {
+            model.setSortDate(sortDate, in: datestamp)
         }
     }
 
     @MainActor
     func setSortDate(_ sortDate: Date, for item: PlannerItem) {
+        guard let datestamp = item.startOfDay?.datestamp else {
+            assertionFailure(
+                "ModelContext+PlannerItems setSortDate: The item isn't listed in a planner."
+            )
+            return
+        }
+
         switch item.source {
         case .plannerEvent(let plannerEvent):
-            plannerEvent.sortDate = sortDate
+            plannerEvent.setSortDate(sortDate, in: datestamp)
 
         case .ekEvent(let ekEvent, let state):
-            ensureEkEventPlannerState(
-                for: ekEvent,
-                existing: state,
-                sortDate: sortDate
-            ).sortDate = sortDate
+            ensureEkEventPlannerState(for: ekEvent, existing: state)
+                .setSortDate(sortDate, in: datestamp)
 
         case .routineEvent(let occurrence):
-            occurrence.ensureState(sortDate: sortDate).sortDate = sortDate
+            occurrence.ensureState().setSortDate(sortDate, in: datestamp)
         }
     }
 
@@ -328,5 +404,70 @@ extension ModelContext {
         }
 
         safeSave("ModelContext+plannerItems deletePlannerItems")
+    }
+
+    // MARK: - Helpers
+
+    /// Returns the item with its current planner state. The state captured by a loader may be
+    /// stale (ex: created by another loader of the same planner).
+    @MainActor
+    private func currentPlannerItem(_ item: PlannerItem) -> PlannerItem {
+        switch item.source {
+        case .plannerEvent:
+            return item
+
+        case .ekEvent(let ekEvent, let state):
+            return PlannerItem(
+                ekEvent: ekEvent,
+                state: state ?? getEkEventPlannerState(for: ekEvent),
+                startOfDay: item.startOfDay
+            ) ?? item
+
+        case .routineEvent(let occurrence):
+            return PlannerItem(
+                routineEventOccurrence: RoutineEventOccurrence(
+                    series: occurrence.series,
+                    originDatestamp: occurrence.originDatestamp,
+                    originStartOfDay: occurrence.originStartOfDay,
+                    state: occurrence.currentState
+                ),
+                startOfDay: item.startOfDay
+            )
+        }
+    }
+
+    /// The planner's planner events, calendar event states, and routine occurrence states.
+    private func getPositionedModels(
+        on startOfDay: DateInRegion,
+        ekEventStore: EKEventStore
+    ) -> [PlannerPositioned] {
+        do {
+            let plannerEvents = try fetch(
+                FetchDescriptor<PlannerEvent>(
+                    predicate: PlannerEvent.listEvents(on: startOfDay)
+                )
+            )
+
+            let routineEventStates = try fetch(
+                FetchDescriptor<RoutineEventPlannerState>(
+                    predicate: RoutineEventPlannerState.plannerStates(
+                        on: startOfDay
+                    )
+                )
+            )
+
+            let ekEventStates = getListEkEventPlannerStates(
+                on: startOfDay,
+                ekEventStore: ekEventStore
+            )
+
+            return plannerEvents + ekEventStates + routineEventStates
+        } catch {
+            assertionFailure(
+                "ERROR ModelContext+PlannerItems getPositionedModels: \(error)"
+            )
+        }
+
+        return []
     }
 }

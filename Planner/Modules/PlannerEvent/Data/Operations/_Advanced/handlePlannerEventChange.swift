@@ -17,12 +17,9 @@ extension ModelContext {
         in planner: Planner,
         startOfDay: DateInRegion,
         plannerLocation: Location?,
-        todaystamp: String,
-        showToast: (Toast) -> Void,
         todayService: TodayService,
-        plannerCoverStore: PlannerCoverStore,
         settings: Settings
-    ) {
+    ) -> Set<String> {
         if let plannerLocation,
             let (time, updatedText) = plannerEvent.title.extractTime(
                 for: startOfDay
@@ -35,23 +32,15 @@ extension ModelContext {
             plannerEvent.time = time
         }
 
-        // MARK: Place the event in its planner if it moved due to flagging.
+        // MARK: Clear the event's sort position if it moved due to flagging.
 
         let datestamps = ensureValidPlannerEventPosition(
             for: plannerEvent,
-            sourceDatestamp: planner.datestamp,
             todayStartOfDay: todayService.todayStartOfDay,
             settings: settings
         )
 
         safeSave("handlePlannerEventChange")
-
-        showCarriedOverToastIfMoved(
-            datestamps: datestamps,
-            sourceDatestamp: planner.datestamp,
-            todaystamp: todaystamp,
-            showToast: showToast,
-            plannerCoverStore: plannerCoverStore
-        )
+        return datestamps
     }
 }

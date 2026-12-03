@@ -7,6 +7,7 @@
 
 import EventKit
 import Foundation
+import SwiftDate
 
 /// The in-memory row model shared by Planner-owned events, EventKit-owned events, and
 /// generated routine event occurrences.
@@ -22,14 +23,25 @@ struct PlannerItem: ListItem {
     let id: PlannerItemID
     let source: Source
 
-    init(plannerEvent: PlannerEvent) {
+    /// The start of the planner the item is listed in. The item's position is read from, and
+    /// written to, this planner.
+    ///
+    /// Note: Nil outside a planner list (ex: the calendar month), where the item has no position.
+    let startOfDay: DateInRegion?
+
+    init(
+        plannerEvent: PlannerEvent,
+        startOfDay: DateInRegion?
+    ) {
         self.id = .plannerEvent(plannerEvent.stableId)
         self.source = .plannerEvent(plannerEvent)
+        self.startOfDay = startOfDay
     }
 
     init?(
         ekEvent: EKEvent,
-        state: EkEventPlannerState?
+        state: EkEventPlannerState?,
+        startOfDay: DateInRegion?
     ) {
         guard let identity = EkEventIdentity(ekEvent: ekEvent) else {
             return nil
@@ -37,14 +49,19 @@ struct PlannerItem: ListItem {
 
         self.id = .ekEvent(identity)
         self.source = .ekEvent(event: ekEvent, state: state)
+        self.startOfDay = startOfDay
     }
 
-    init(routineEventOccurrence occurrence: RoutineEventOccurrence) {
+    init(
+        routineEventOccurrence occurrence: RoutineEventOccurrence,
+        startOfDay: DateInRegion?
+    ) {
         self.id = .routineEvent(
             seriesId: occurrence.series.stableId,
             originDatestamp: occurrence.originDatestamp
         )
         self.source = .routineEvent(occurrence)
+        self.startOfDay = startOfDay
     }
 }
 
@@ -84,14 +101,41 @@ extension PlannerItem {
         }
     }
 
+    /// The item's position in its planner. Unplaced items fall back to a position that previews
+    /// where they'll be placed (see `ModelContext.placePlannerItems`).
     var sortDate: Date {
+        if let datestamp = startOfDay?.datestamp,
+            let sortDate = positionedModel?.sortDate(in: datestamp)
+        {
+            return sortDate
+        }
+
         switch source {
         case .plannerEvent(let event):
-            event.sortDate
-        case .ekEvent(event: let ekEvent, let state):
-            state?.sortDate ?? ekEvent.startDate
+            return event.time ?? startOfDay?.date ?? .distantPast
+        case .ekEvent(event: let ekEvent, state: _):
+            return ekEvent.startDate
         case .routineEvent(let occurrence):
-            occurrence.sortDate
+            // Customized occurrences are placed like planner events (see `placement`).
+            if occurrence.currentState?.isCustomized == true {
+                return occurrence.time ?? startOfDay?.date ?? .distantPast
+            }
+
+            return RoutineEventOccurrence.unplacedSortDate(
+                on: startOfDay ?? occurrence.originStartOfDay
+            )
+        }
+    }
+
+    /// The model holding the item's positions. Nil when none exists yet.
+    var positionedModel: PlannerPositioned? {
+        switch source {
+        case .plannerEvent(let event):
+            event
+        case .ekEvent(event: _, let state):
+            state
+        case .routineEvent(let occurrence):
+            occurrence.currentState
         }
     }
 

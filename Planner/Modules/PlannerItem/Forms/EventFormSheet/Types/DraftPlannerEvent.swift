@@ -67,13 +67,20 @@ struct DraftPlannerEvent {
 
     /// Builds a Planner draft from a calendar event (used by "Remove from Calendar").
     /// Note: `EKEventEditViewController` doesn't expose unsaved edits, so this reads the event's stored values.
-    init(ekEvent: EKEvent) {
+    init(
+        ekEvent: EKEvent,
+        planner: Planner,
+        settings: Settings
+    ) {
         self.init()
 
         title = ekEvent.title ?? ""
         notes = ekEvent.notes ?? ""
-        date = ekEvent.startDate
         hasTime = !ekEvent.isAllDay
+        date =
+            hasTime
+            ? ekEvent.startDate
+            : Self.defaultUntimedDate(planner: planner, settings: settings)
         location = ekEvent.location()
     }
 }

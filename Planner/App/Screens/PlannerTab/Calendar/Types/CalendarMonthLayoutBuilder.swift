@@ -227,7 +227,8 @@ enum CalendarMonthLayoutBuilder {
                     title: event.title,
                     priority: event.time != nil ? .timedUnique : .untimedUnique,
                     isCompleted: event.isCompleted,
-                    sortDate: event.time ?? event.sortDate
+                    sortDate: event.time
+                        ?? event.datestamp.flatMap { event.sortDate(in: $0) }
                 ),
                 indices
             )
@@ -301,7 +302,10 @@ enum CalendarMonthLayoutBuilder {
                     title: occurrence.title,
                     priority: state.time != nil ? .timedRoutine : .untimedRoutine,
                     isCompleted: state.isCompleted,
-                    sortDate: state.time ?? state.sortDate
+                    sortDate: state.time
+                        ?? state.sortDate(
+                            in: state.datestamp ?? state.originDatestamp
+                        )
                 ),
                 indices
             )

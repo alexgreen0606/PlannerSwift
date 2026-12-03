@@ -18,8 +18,8 @@ struct PlannerPreviewItems {
     let sortedChipItems: [PlannerItem]
     /// Timed calendar events that start on this day, paired with their state and sorted by sortDate.
     let sortedEkEventItems: [PlannerItem]
-    /// Planner-owned events, sorted by sortDate.
-    let sortedPlannerEvents: [PlannerEvent]
+    /// Planner-owned events, sorted by `PlannerItem.isOrderedBefore`.
+    let sortedPlannerEventItems: [PlannerItem]
     /// Routine event occurrences (placed and unplaced), sorted by `PlannerItem.isOrderedBefore`.
     let sortedRoutineEventItems: [PlannerItem]
 }

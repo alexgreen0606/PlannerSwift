@@ -44,7 +44,7 @@ struct PlannerPreviewLoaderView<Content: View>: View {
 
     @EnvironmentObject private var calendarService: CalendarService
 
-    // MARK: - Body
+    // MARK: Body
 
     var body: some View {
         PlannerLoaderView(datestamp: datestamp) { planner in
@@ -95,15 +95,15 @@ private struct PlannerPreviewItemLoaderView<Content: View>: View {
         )
 
         // Note: Unlimited so the preview can count the remaining plans.
-        _sortedPlannerEvents = Query(
-            filter: PlannerEvent.listEvents(on: startOfDay),
-            sort: \.sortDate
+        // Positions are per planner, so the events are sorted in memory.
+        _plannerEvents = Query(
+            filter: PlannerEvent.listEvents(on: startOfDay)
         )
     }
 
     @EnvironmentObject private var calendarService: CalendarService
 
-    @Query private var sortedPlannerEvents: [PlannerEvent]
+    @Query private var plannerEvents: [PlannerEvent]
 
     @StateObject private var ekEventLoader: PlannerEkEventLoader
 
@@ -119,21 +119,25 @@ private struct PlannerPreviewItemLoaderView<Content: View>: View {
     }
 
     /// Planner-owned events only. Legacy calendar copies are read directly from EventKit instead.
-    private var sortedOwnedPlannerEvents: [PlannerEvent] {
-        sortedPlannerEvents.filter { $0.eKEventContext == nil }
+    private var sortedPlannerEventItems: [PlannerItem] {
+        plannerEvents
+            .filter { $0.eKEventContext == nil }
+            .map { PlannerItem(plannerEvent: $0, startOfDay: startOfDay) }
+            .sorted(by: PlannerItem.isOrderedBefore)
     }
 
     private var chipItems: [PlannerItem] {
         ekEventLoader.sortedChipEvents.compactMap {
-            PlannerItem(ekEvent: $0, state: nil)
+            PlannerItem(ekEvent: $0, state: nil, startOfDay: startOfDay)
         }
     }
 
-    // MARK: - Body
+    // MARK: Body
 
     var body: some View {
         EkEventPlannerStateLoaderView(
-            ekEvents: ekEventLoader.sortedListEvents
+            ekEvents: ekEventLoader.sortedListEvents,
+            startOfDay: startOfDay
         ) { ekEventItems in
             // Note: Read-only. Unplaced occurrences are shown without creating planner states.
             PlannerRoutineEventLoaderView(
@@ -147,7 +151,7 @@ private struct PlannerPreviewItemLoaderView<Content: View>: View {
                         sortedEkEventItems: ekEventItems.sorted(
                             by: PlannerItem.isOrderedBefore
                         ),
-                        sortedPlannerEvents: sortedOwnedPlannerEvents,
+                        sortedPlannerEventItems: sortedPlannerEventItems,
                         sortedRoutineEventItems: routineEventItems.sorted(
                             by: PlannerItem.isOrderedBefore
                         )

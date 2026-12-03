@@ -8,6 +8,7 @@
 import SwiftDate
 import SwiftUI
 
+// TODO: should legacy migration then happen before I call this?
 extension PlannerEvent {
     static func carryOverEvents(todayStartOfDay: DateInRegion) -> Predicate<
         PlannerEvent
@@ -16,10 +17,10 @@ extension PlannerEvent {
 
         return #Predicate<PlannerEvent> { event in
             if !event.isFlagged || event.eKEventContext != nil
-                || event.isCompleted
+                || event.isCompleted || event.routineEventRecordContext != nil
             {
 
-                // MARK: Ignore unflagged events, calendar events, and completed events.
+                // MARK: Ignore legacy calendar events/routine events, unflagged events, and completed events.
 
                 return false
 

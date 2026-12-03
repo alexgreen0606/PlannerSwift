@@ -10,59 +10,19 @@ import SwiftData
 import SwiftDate
 
 extension ModelContext {
-    // MARK: - READ
-
-    func getSortedListEvents(on startOfDay: DateInRegion)
-        -> [PlannerEvent]
-    {
-        do {
-            return try fetch(
-                FetchDescriptor<PlannerEvent>(
-                    predicate: PlannerEvent.listEvents(
-                        on: startOfDay
-                    ),
-                    sortBy: [
-                        SortDescriptor(\PlannerEvent.sortDate)
-                    ]
-                )
-            )
-        } catch {
-            assertionFailure(
-                "ERROR ModelContext+PlannerEvent getSortedListEvents: \(error)"
-            )
-        }
-
-        return []
-    }
-
-    // MARK: - UPDATE
-
-    /// Ensures that moved events end up at the top of their new planner day.
+    /// Drops the event's positions in planners it left, so planners it moved into place it at their
+    /// top when they load. Also carries flagged, incomplete, past events into today.
     /// Note: All-day events can be skipped. This will be called if they are ever turned into timed events.
     @MainActor
     func ensureValidPlannerEventPosition(
         for plannerEvent: PlannerEvent,
-        sourceDatestamp: String? = nil,
-        todayStartOfDay: DateInRegion? = nil,
+        todayStartOfDay: DateInRegion,
         settings: Settings
     ) -> /// The datestamps the event is now in.
         Set<String>
     {
-        if let eKEventContext = plannerEvent.eKEventContext,
-            eKEventContext.isAllDay
-        {
-            // Event is all-day. Use its actual time as the sortDate.
-            plannerEvent.sortDate = eKEventContext.startDate
-
-            return allDayDatestamps(
-                startDate: eKEventContext.startDate,
-                endDate: eKEventContext.endDate,
-                timeZoneId: eKEventContext.timeZoneIdentifier
-            )
-        }
-
         // Carry flagged, incomplete, past events into today.
-        if let todayStartOfDay, plannerEvent.isFlagged,
+        if plannerEvent.isFlagged,
             !plannerEvent.isCompleted
         {
             let todaystamp = todayStartOfDay.datestamp
@@ -80,44 +40,16 @@ extension ModelContext {
             }
         }
 
-        let sortedStartsOfDays = getSortedPlannerStartOfDays(
-            for: plannerEvent.time,
-            endTime: plannerEvent.eKEventContext?.endDate,
-            datestamp: plannerEvent.datestamp,
-            settings: settings
+        let datestamps = Set(
+            getSortedPlannerStartOfDays(
+                for: plannerEvent.time,
+                datestamp: plannerEvent.datestamp,
+                settings: settings
+            ).map(\.datestamp)
         )
 
-        guard let earliestStartOfDay = sortedStartsOfDays.first
-        else {
-            // Event does not belong to any planners. Use its actual time as the sortDate.
-            plannerEvent.sortDate =
-                plannerEvent.time ?? sourceDatestamp?.date ?? Date()
-            return []
-        }
+        plannerEvent.keepSortDates(in: datestamps)
 
-        let startsOfDaysSet = Set(sortedStartsOfDays.map(\.datestamp))
-
-        if let sourceDatestamp,
-            startsOfDaysSet.contains(sourceDatestamp)
-        {
-            // The event has not moved planners. Reuse the event's existing sort date.
-            return startsOfDaysSet
-        }
-
-        let sortedListEvents = getSortedListEvents(
-            on: earliestStartOfDay
-        )
-
-        // Place the event at the top of its earliest planner.
-        plannerEvent.sortDate = SortDateGenerator.plannerEventSortDate(
-            at: 0,
-            in: sortedListEvents,
-            startOfDay: earliestStartOfDay
-        )
-
-        return startsOfDaysSet
+        return datestamps
     }
-
-    // MARK: - DELETE
-
 }

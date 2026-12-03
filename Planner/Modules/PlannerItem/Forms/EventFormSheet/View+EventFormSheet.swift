@@ -54,15 +54,9 @@ private struct EventFormContainerView: View {
         self._form = State(initialValue: context.initialForm)
     }
 
+    @Environment(\.dismiss) private var dismiss
+
     @State private var form: EventSheetContext.Form
-
-    private var isEditable: Bool {
-        if case .viewCalendar = form {
-            return false
-        }
-
-        return true
-    }
 
     // MARK: - Body
 
@@ -84,7 +78,6 @@ private struct EventFormContainerView: View {
                         )
                     }
                 )
-                .background(Color.sheetBackground)
                 .transition(.opacity)
 
             case .calendar(let ekEvent, let plannerDraft):
@@ -101,23 +94,31 @@ private struct EventFormContainerView: View {
                             to: .planner(
                                 draft: plannerDraft
                                     ?? DraftPlannerEvent(
-                                        ekEvent: ekEvent
+                                        ekEvent: ekEvent,
+                                        planner: planner,
+                                        settings: settings
                                     )
                             )
                         )
                     }
                 )
-                .background(Color.sheetBackground)
                 .transition(.opacity)
 
             case .viewCalendar(let ekEvent):
-                ViewCalendarEventFormView(ekEvent: ekEvent)
-                    .ignoresSafeArea()
-                    .presentationDetents([.height(400)])
+                NavigationStack {
+                    ViewCalendarEventFormView(ekEvent: ekEvent)
+                        .ignoresSafeArea()
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                CancelButtonView {
+                                    dismiss()
+                                }
+                            }
+                        }
+                }
             }
         }
-        .presentationBackground(Color.clear)
-        .interactiveDismissDisabled(isEditable)
+        .interactiveDismissDisabled(true)
     }
 
     // MARK: - Functions

@@ -166,12 +166,10 @@ extension ModelContext {
 
             let originStartOfDay = planner.startOfDay(settings: settings)
 
+            // Note: Has no position yet, so it's placed near its routine siblings.
             let state = RoutineEventPlannerState(
                 series: series,
-                originDatestamp: originDatestamp,
-                sortDate: RoutineEventOccurrence.unplacedSortDate(
-                    on: originStartOfDay
-                )
+                originDatestamp: originDatestamp
             )
             insert(state)
 
@@ -182,7 +180,8 @@ extension ModelContext {
                 continue
             }
 
-            state.sortDate = plannerEvent.sortDate
+            // Note: The copy's positions were converted by `migrateLegacySortDates`.
+            state.sortDates = plannerEvent.sortDates
             state.isCompleted = plannerEvent.isCompleted
 
             // Keep the copy's position unless the routine event was moved since it was placed.
@@ -211,7 +210,7 @@ extension ModelContext {
             let isPast = originDatestamp < todaystamp
             let isMoved: Bool = {
                 if let time = plannerEvent.time {
-                    return !time.belongsToPlanner(startOfDay: originStartOfDay)
+                    return !originStartOfDay.includes(startTime: time, endTime: nil)
                 }
 
                 return plannerEvent.datestamp != originDatestamp

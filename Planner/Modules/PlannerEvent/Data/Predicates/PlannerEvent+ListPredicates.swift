@@ -19,9 +19,9 @@ extension PlannerEvent {
         let plannerDatestamp = startOfDay.datestamp
 
         return #Predicate<PlannerEvent> { event in
-            if event.eKEventContext != nil {
+            if event.eKEventContext != nil || event.routineEventRecordContext != nil {
 
-                // MARK: Legacy calendar-backed events. Skip.
+                // MARK: Legacy calendar/routine events. Skip.
 
                 return false
 

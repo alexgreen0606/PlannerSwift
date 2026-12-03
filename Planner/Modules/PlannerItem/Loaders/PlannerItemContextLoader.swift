@@ -34,9 +34,9 @@ struct PlannerItemContextLoaderView<Content: View>: View {
             )
         )
 
-        _sortedPlannerEvents = Query(
-            filter: PlannerEvent.listEvents(on: startOfDay),
-            sort: \.sortDate
+        // Note: Positions are per planner, so the events are sorted in memory (see `mergeItems`).
+        _plannerEvents = Query(
+            filter: PlannerEvent.listEvents(on: startOfDay)
         )
     }
 
@@ -44,18 +44,12 @@ struct PlannerItemContextLoaderView<Content: View>: View {
     @EnvironmentObject private var calendarService: CalendarService
     @EnvironmentObject private var todayService: TodayService
 
-    @Query private var sortedPlannerEvents: [PlannerEvent]
+    @Query private var plannerEvents: [PlannerEvent]
 
     @StateObject private var ekEventLoader: PlannerEkEventLoader
 
     private var startOfDay: DateInRegion {
         planner.startOfDay(settings: settings)
-    }
-
-    // TODO: this won't be needed once we have a function to convert ekEventContexts to new state approach.
-    /// Planner-owned events only. Calendar events (including chips) are read directly from EventKit.
-    private var sortedOwnedPlannerEvents: [PlannerEvent] {
-        sortedPlannerEvents.filter { $0.eKEventContext == nil }
     }
 
     // Refreshes the calendar events when the planner's 24-hour window moves, and/or when the visible calendars change.
@@ -71,7 +65,8 @@ struct PlannerItemContextLoaderView<Content: View>: View {
         ekEventLoader.sortedChipEvents.compactMap {
             PlannerItem(
                 ekEvent: $0,
-                state: nil
+                state: nil,
+                startOfDay: startOfDay
             )
         }
     }
@@ -80,7 +75,8 @@ struct PlannerItemContextLoaderView<Content: View>: View {
 
     var body: some View {
         EkEventPlannerStateLoaderView(
-            ekEvents: ekEventLoader.sortedListEvents
+            ekEvents: ekEventLoader.sortedListEvents,
+            startOfDay: startOfDay
         ) { ekEventItems in
             PlannerRoutineEventLoaderView(
                 planner: planner,
@@ -98,23 +94,12 @@ struct PlannerItemContextLoaderView<Content: View>: View {
                     )
                 )
                 .onChange(
-                    of: unplacedEkEventItemIds(ekEventItems),
+                    of: unplacedItemIds(sortedListItems),
                     initial: true
                 ) { _, unplacedIds in
                     guard !unplacedIds.isEmpty else { return }
 
-                    modelContext.placeNewEkEventItems(
-                        in: sortedListItems,
-                        startOfDay: startOfDay
-                    )
-                }
-                .onChange(
-                    of: unplacedRoutineEventItemIds(routineEventItems),
-                    initial: true
-                ) { _, unplacedIds in
-                    guard !unplacedIds.isEmpty else { return }
-
-                    modelContext.placeRoutineEventItems(
+                    modelContext.placePlannerItems(
                         in: sortedListItems,
                         startOfDay: startOfDay,
                         todaystamp: todayService.todaystamp
@@ -129,25 +114,13 @@ struct PlannerItemContextLoaderView<Content: View>: View {
 
     // MARK: - Functions
 
-    /// Calendar events that don't have an `EkEventPlannerState` yet (i.e. newly-created events).
-    private func unplacedEkEventItemIds(_ ekEventItems: [PlannerItem])
+    /// Items that need a position in the planner (see `PlannerItem.placement`).
+    private func unplacedItemIds(_ sortedListItems: [PlannerItem])
         -> [PlannerItemID]
     {
-        ekEventItems
-            .filter { $0.ekEventPlannerState == nil }
-            .map(\.id)
-    }
-
-    /// Routine event occurrences that don't have a `RoutineEventPlannerState` yet, or whose series
-    /// moved within its routine since they were placed.
-    private func unplacedRoutineEventItemIds(
-        _ routineEventItems: [PlannerItem]
-    ) -> [PlannerItemID] {
-        routineEventItems
+        sortedListItems
             .filter {
-                $0.routineEventOccurrence?.needsRoutinePlacement(
-                    todaystamp: todayService.todaystamp
-                ) ?? false
+                $0.placement(todaystamp: todayService.todaystamp) != nil
             }
             .map(\.id)
     }
@@ -155,7 +128,9 @@ struct PlannerItemContextLoaderView<Content: View>: View {
     private func mergeItems(_ unownedItems: [PlannerItem])
         -> [PlannerItem]
     {
-        (sortedOwnedPlannerEvents.map { PlannerItem(plannerEvent: $0) }
+        (plannerEvents.map {
+            PlannerItem(plannerEvent: $0, startOfDay: startOfDay)
+        }
             + unownedItems)
             .sorted(by: PlannerItem.isOrderedBefore)
     }

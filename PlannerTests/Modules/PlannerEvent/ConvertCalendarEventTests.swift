@@ -36,8 +36,8 @@ struct ConvertCalendarEventTests {
         let occurrenceState = occurrence.ensureState()
         occurrenceState.ekEventExternalIdentifier = ekEvent.calendarItemExternalIdentifier
 
-        let state = env.context.ensureEkEventPlannerState(for: ekEvent, sortDate: occurrenceState.sortDate)
-        state.sortDate = occurrenceState.sortDate
+        let state = env.context.ensureEkEventPlannerState(for: ekEvent)
+        state.sortDates = occurrenceState.sortDates
         state.isCompleted = occurrenceState.isCompleted
         return state
     }
@@ -51,14 +51,13 @@ struct ConvertCalendarEventTests {
         draft: DraftPlannerEvent? = nil,
         daysFromToday days: Int = 0
     ) -> Set<String> {
-        let draft = draft ?? DraftPlannerEvent(ekEvent: ekEvent)
+        let draft = draft ?? DraftPlannerEvent(ekEvent: ekEvent, planner: env.planner(daysFromToday: days), settings: env.settings)
 
         return env.context.convertEkEventToPlannerEvent(
             ekEvent,
             existing: state,
             with: draft,
             destinationDatestamp: env.datestamp(daysFromToday: days),
-            sourcePlanner: env.planner(daysFromToday: days),
             todayService: env.todayService,
             settings: env.settings
         )
@@ -105,7 +104,7 @@ struct ConvertCalendarEventTests {
     func routineToCalendarToPlannerKeepsMovedPosition() throws {
         let env = try TestEnvironment()
         let occurrence = try setUpToday(env)
-        let routineSortDate = occurrence.sortDate
+        let routineSortDate = env.sortDate(of: occurrence.ensureState(), daysFromToday: 0)
 
         let ekEvent = makeEkEvent(env, title: "Gym", daysFromToday: 0, hour: 15)
         let state = convertToCalendar(env, occurrence, ekEvent: ekEvent)
@@ -114,14 +113,14 @@ struct ConvertCalendarEventTests {
         // `setSortDate(_:for:)` writes the new position onto that state.
         // Note: `PlannerItem(ekEvent:)` can't be built here, since the test's event is never saved.
         let movedSortDate = env.time(daysFromToday: 0, hour: 1)
-        env.context.ensureEkEventPlannerState(for: ekEvent, existing: state, sortDate: movedSortDate)
-            .sortDate = movedSortDate
+        env.context.ensureEkEventPlannerState(for: ekEvent, existing: state)
+            .setSortDate(movedSortDate, in: env.todaystamp)
 
         convertToPlannerEvent(env, ekEvent, existing: state)
 
-        let restored = env.occurrence(of: occurrence.series, daysFromToday: 0)
-        #expect(restored.sortDate == movedSortDate)
-        #expect(restored.sortDate != routineSortDate)
+        let restoredState = try #require(env.occurrence(of: occurrence.series, daysFromToday: 0).currentState)
+        #expect(env.sortDate(of: restoredState, daysFromToday: 0) == movedSortDate)
+        #expect(env.sortDate(of: restoredState, daysFromToday: 0) != routineSortDate)
         #expect(env.plannerOrder(daysFromToday: 0) == ["Gym", "Errand", "Read"])
         #expect(ekEventStateCount(env) == 0)
     }
@@ -134,12 +133,13 @@ struct ConvertCalendarEventTests {
         let ekEvent = makeEkEvent(env, title: "Gym", daysFromToday: 0, hour: 15)
         let state = convertToCalendar(env, occurrence, ekEvent: ekEvent)
         let movedSortDate = env.time(daysFromToday: 0, hour: 1)
-        state.sortDate = movedSortDate
+        state.setSortDate(movedSortDate, in: env.todaystamp)
 
         // The list item was loaded before its state was picked up.
         convertToPlannerEvent(env, ekEvent, existing: nil)
 
-        #expect(env.occurrence(of: occurrence.series, daysFromToday: 0).sortDate == movedSortDate)
+        let restoredState = try #require(env.occurrence(of: occurrence.series, daysFromToday: 0).currentState)
+        #expect(env.sortDate(of: restoredState, daysFromToday: 0) == movedSortDate)
         #expect(ekEventStateCount(env) == 0)
     }
 
@@ -150,7 +150,8 @@ struct ConvertCalendarEventTests {
 
         let ekEvent = makeEkEvent(env, title: "Lunch", daysFromToday: 0, hour: 12)
         let movedSortDate = env.time(daysFromToday: 0, hour: 1)
-        let state = env.context.ensureEkEventPlannerState(for: ekEvent, sortDate: movedSortDate)
+        let state = env.context.ensureEkEventPlannerState(for: ekEvent)
+        state.setSortDate(movedSortDate, in: env.todaystamp)
 
         convertToPlannerEvent(env, ekEvent, existing: state)
 
@@ -158,15 +159,20 @@ struct ConvertCalendarEventTests {
         #expect(ekEventStateCount(env) == 0)
     }
 
-    @Test("A calendar event without a saved position is converted back at its start time")
-    func convertBackWithoutStateUsesStartTime() throws {
+    @Test("A calendar event without a saved position is placed at the top of its planner when converted back")
+    func convertBackWithoutStateGoesToTop() throws {
         let env = try TestEnvironment()
+        env.makeUntimedEvent(daysFromToday: 0, hour: 9).title = "Errand"
         let ekEvent = makeEkEvent(env, title: "Lunch", daysFromToday: 0, hour: 12)
 
         convertToPlannerEvent(env, ekEvent, existing: nil)
 
-        let plannerEvent = try #require(env.listEvents(daysFromToday: 0).first)
-        #expect(plannerEvent.sortDate == ekEvent.startDate)
+        let plannerEvent = try #require(env.listEvents(daysFromToday: 0).first { $0.title == "Lunch" })
+        #expect(env.sortDate(of: plannerEvent, daysFromToday: 0) == nil)
+
+        env.openPlanner(daysFromToday: 0)
+
+        #expect(env.listEvents(daysFromToday: 0).map(\.title) == ["Lunch", "Errand"])
     }
 
     // MARK: - Tests: Restoring Routine Events
@@ -180,7 +186,7 @@ struct ConvertCalendarEventTests {
         let state = convertToCalendar(env, occurrence, ekEvent: ekEvent)
 
         // The user turns the time off in the Planner form, matching the untimed routine event.
-        var draft = DraftPlannerEvent(ekEvent: ekEvent)
+        var draft = DraftPlannerEvent(ekEvent: ekEvent, planner: env.planner(daysFromToday: 0), settings: env.settings)
         draft.hasTime = false
         convertToPlannerEvent(env, ekEvent, existing: state, draft: draft)
 
@@ -235,7 +241,7 @@ struct ConvertCalendarEventTests {
         let state = convertToCalendar(env, occurrence, ekEvent: ekEvent)
         state.isCompleted = true
 
-        var draft = DraftPlannerEvent(ekEvent: ekEvent)
+        var draft = DraftPlannerEvent(ekEvent: ekEvent, planner: env.planner(daysFromToday: 0), settings: env.settings)
         draft.hasTime = false
         convertToPlannerEvent(env, ekEvent, existing: state, draft: draft)
 
@@ -252,9 +258,9 @@ struct ConvertCalendarEventTests {
 
         let ekEvent = makeEkEvent(env, title: "Gym", daysFromToday: 0, hour: 15)
         let state = convertToCalendar(env, occurrence, ekEvent: ekEvent)
-        state.sortDate = env.time(daysFromToday: 0, hour: 1)
+        state.setSortDate(env.time(daysFromToday: 0, hour: 1), in: env.todaystamp)
 
-        var draft = DraftPlannerEvent(ekEvent: ekEvent)
+        var draft = DraftPlannerEvent(ekEvent: ekEvent, planner: env.planner(daysFromToday: 0), settings: env.settings)
         draft.hasTime = false
 
         let destinations = env.context.convertEkEventToPlannerEvent(
@@ -262,13 +268,15 @@ struct ConvertCalendarEventTests {
             existing: state,
             with: draft,
             destinationDatestamp: env.datestamp(daysFromToday: 1),
-            sourcePlanner: env.planner(daysFromToday: 0),
             todayService: env.todayService,
             settings: env.settings
         )
 
         #expect(destinations == [env.datestamp(daysFromToday: 1)])
         #expect(env.routineTitles(daysFromToday: 0) == ["Read"])
+
+        env.openPlanner(daysFromToday: 1)
+
         #expect(env.plannerOrder(daysFromToday: 1).prefix(2) == ["Gym", "Tomorrow errand"])
         #expect(env.listEvents(daysFromToday: 1).map(\.title) == ["Tomorrow errand"])
     }
@@ -289,7 +297,6 @@ struct ConvertCalendarEventTests {
             occurrence,
             with: draft,
             destinationDatestamp: planner.datestamp,
-            sourcePlanner: planner,
             todayService: env.todayService,
             settings: env.settings
         )
