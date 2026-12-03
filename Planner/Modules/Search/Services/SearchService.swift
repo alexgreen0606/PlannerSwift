@@ -51,6 +51,17 @@ actor SearchService {
                     )
                 }
 
+                // Search routine events.
+                if !query.text.isEmpty {
+                    try searchRoutineEvents(
+                        query: query,
+                        bounds: plannerBounds,
+                        scores: &scores,
+                        plannerDayCache: &plannerDayCache,
+                        settings: settings
+                    )
+                }
+
                 // Search planner events.
                 try searchPlannerEvents(
                     query: query,
@@ -183,6 +194,75 @@ actor SearchService {
                 ) {
                     scores[datestamp, default: 0] += score
                 }
+            }
+        }
+    }
+
+    /// Only modified (customized) routine event occurrences are searched. Generic occurrences are
+    /// never generated, so the search stays a single fetch.
+    private func searchRoutineEvents(
+        query: PlannerSearchQuery,
+        bounds: PlannerBounds,
+        scores: inout [String: Double],
+        plannerDayCache: inout [String: DateInRegion],
+        settings: Settings
+    ) throws {
+        let homeRegion = settings.homeRegion
+
+        let states = try modelContext.fetch(
+            FetchDescriptor<RoutineEventPlannerState>(
+                predicate: RoutineEventPlannerState.customizedStates(
+                    start: bounds.minStartOfDay.date,
+                    end: bounds.endOfBounds,
+                    minDatestamp: bounds.minStartOfDay.datestamp,
+                    maxDatestamp: bounds.maxStartOfDay.datestamp
+                )
+            )
+        )
+
+        for state in states {
+            guard let series = state.series else { continue }
+
+            let occurrence = RoutineEventOccurrence(
+                series: series,
+                originDatestamp: state.originDatestamp,
+                originStartOfDay: plannerDayCache[state.originDatestamp]
+                    ?? state.originDatestamp.startOfDay(in: homeRegion),
+                state: state
+            )
+
+            // Note: Completion customizes a state without modifying it. Search only real edits.
+            if let version = occurrence.version,
+                state.customizedContentMatches(
+                    version,
+                    originStartOfDay: occurrence.originStartOfDay
+                )
+            {
+                continue
+            }
+
+            guard let score = occurrence.searchQueryScore(query) else {
+                continue
+            }
+
+            let parentDatestamps: [String]
+
+            if let time = state.time {
+                parentDatestamps = try getPlannerDatestamps(
+                    startTime: time,
+                    bounds: bounds,
+                    plannerDayCache: &plannerDayCache,
+                    homeRegion: homeRegion,
+                    settings: settings
+                )
+            } else {
+                let datestamp = state.datestamp ?? state.originDatestamp
+                parentDatestamps =
+                    bounds.containsDatestamp(datestamp) ? [datestamp] : []
+            }
+
+            for datestamp in parentDatestamps {
+                scores[datestamp, default: 0] += score
             }
         }
     }

@@ -142,7 +142,7 @@ private struct CalendarMonthEventLoaderView<Content: View>: View {
         // Note: Generic routine occurrences are never shown on the calendar, so only
         // customized states are fetched. Nothing is generated from the routine.
         _customizedRoutineEventStates = Query(
-            filter: RoutineEventPlannerState.customizedCalendarMonthStates(
+            filter: RoutineEventPlannerState.customizedStates(
                 start: range?.start ?? .distantPast,
                 end: range?.end ?? .distantPast,
                 minDatestamp: validDatestamps.min() ?? "",

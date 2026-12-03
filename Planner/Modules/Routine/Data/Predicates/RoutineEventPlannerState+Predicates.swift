@@ -36,9 +36,10 @@ extension RoutineEventPlannerState {
         }
     }
 
-    /// Customized, visible occurrences that may land within a calendar month grid.
-    /// Note: States are bucketed into each day's 24-hour window afterwards.
-    static func customizedCalendarMonthStates(
+    /// Customized, visible occurrences that may land within a range of planners (ex: a calendar
+    /// month grid, or search bounds). Generic occurrences are never fetched.
+    /// Note: States are bucketed into each planner's 24-hour window afterwards.
+    static func customizedStates(
         start: Date,
         end: Date,
         minDatestamp: String,
