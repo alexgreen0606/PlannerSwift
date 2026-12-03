@@ -32,10 +32,6 @@ struct TransferChecklistItemsFormView: View {
             skipId: sourceItem.stableId
         )
 
-        for i in selectableItems {
-            print("debug | Available: \(i.title)")
-        }
-
         if selectableItems.count == 1, let firstItem = selectableItems.first {
             // MARK: Only one option exists. Default select and navigate to it.
 
@@ -68,6 +64,7 @@ struct TransferChecklistItemsFormView: View {
 
             if folderPointer.type == .folder {
                 folderPath.append(folderPointer)
+                destinationItem = folderPointer
             }
         }
 
@@ -175,8 +172,12 @@ struct TransferChecklistItemsFormView: View {
             subtitle: transferCount,
             iconConfig: IconConfig(
                 name: sourceItem.type.systemImageName,
-                primaryColor: sourceItem.color.swiftUIColor(accentColor: accentColor),
-                secondaryColor: sourceItem.color.swiftUIColor(accentColor: accentColor)
+                primaryColor: sourceItem.color.swiftUIColor(
+                    accentColor: accentColor
+                ),
+                secondaryColor: sourceItem.color.swiftUIColor(
+                    accentColor: accentColor
+                )
             )
         )
         .glassChip(height: 46)
@@ -188,8 +189,12 @@ struct TransferChecklistItemsFormView: View {
             title: destinationItem.title,
             iconConfig: IconConfig(
                 name: destinationItem.type.systemImageName,
-                primaryColor: destinationItem.color.swiftUIColor(accentColor: accentColor),
-                secondaryColor: destinationItem.color.swiftUIColor(accentColor: accentColor)
+                primaryColor: destinationItem.color.swiftUIColor(
+                    accentColor: accentColor
+                ),
+                secondaryColor: destinationItem.color.swiftUIColor(
+                    accentColor: accentColor
+                )
             )
         )
         .glassChip(height: 40)

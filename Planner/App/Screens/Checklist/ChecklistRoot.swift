@@ -45,7 +45,7 @@ struct ChecklistRootView: View {
     }
 
     private let canTransferSelectedItems: Bool
-    
+
     @AppStorage("accentColor") var accentColor: AccentColor =
         .blue
 
@@ -98,7 +98,11 @@ struct ChecklistRootView: View {
                         sortedPendingItems: sortedPendingItems,
                         sortedCompletedItems: sortedCompletedItems,
                         showCompleted: checklist.showCompleted,
-                        tint: { _ in checklist.color.swiftUIColor(accentColor: accentColor) },
+                        tint: { _ in
+                            checklist.color.swiftUIColor(
+                                accentColor: accentColor
+                            )
+                        },
                         leftAdornment: whenAdornment,
                         rightAdornment: valueAdornment,
                         bottomAdornment: { _ in EmptyView() },
