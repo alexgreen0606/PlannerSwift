@@ -21,6 +21,7 @@ struct CalendarsFormView: View {
         "globe.americas.fill",
         "birthday.cake.fill",
         "calendar",
+        "bed.double",
         "dollarsign",
         "mountain.2",
         "dog",

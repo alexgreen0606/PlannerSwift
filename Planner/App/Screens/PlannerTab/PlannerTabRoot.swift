@@ -70,12 +70,6 @@ struct PlannerTabRootView: View {
     /// Infrequent actions, kept out of the way of the main toolbar.
     private var overflowMenu: some View {
         Menu {
-            Button("Refresh", systemImage: "arrow.clockwise") {
-                refresh()
-            }
-
-            Divider()
-
             Button("Settings", systemImage: "gear") {
                 isSearchFocused = false
                 navigationPath.append(PlannerTabPageId.settings)
