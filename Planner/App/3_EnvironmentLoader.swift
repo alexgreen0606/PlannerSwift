@@ -72,8 +72,16 @@ private final class AppServices: ObservableObject {
             todayService: todayService,
             settings: settings
         )
-        plannerWeatherService = PlannerWeatherService(
-            modelContext: modelContext
-        )
+        #if DEBUG
+            plannerWeatherService = PlannerWeatherService(
+                modelContext: modelContext,
+                forecastProvider: DemoData.isEnabled
+                    ? DemoForecastProvider() : WeatherKitForecastProvider()
+            )
+        #else
+            plannerWeatherService = PlannerWeatherService(
+                modelContext: modelContext
+            )
+        #endif
     }
 }

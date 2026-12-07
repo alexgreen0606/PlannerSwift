@@ -37,7 +37,12 @@ nonisolated protocol CalendarStore: AnyObject, Sendable {
 /// The live store, backed by the system's EventKit and Contacts databases.
 /// Note: `EKEventStore` and `CNContactStore` are safe to read from any thread.
 nonisolated final class SystemCalendarStore: CalendarStore, @unchecked Sendable {
-    let ekEventStore = EKEventStore()
+    #if DEBUG
+        let ekEventStore: EKEventStore =
+            DemoData.isEnabled ? DemoBirthdayEventStore() : EKEventStore()
+    #else
+        let ekEventStore = EKEventStore()
+    #endif
     let cnContactStore = CNContactStore()
 
     var calendarAuthorization: EKAuthorizationStatus {

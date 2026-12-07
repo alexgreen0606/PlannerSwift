@@ -55,6 +55,12 @@ struct PlannerApp: App {
     init() {
         // Note: Runs before any planner loads (see `migrateLegacySortDates`).
         modelContainer.mainContext.migrateLegacySortDates()
+
+        #if DEBUG
+            if DemoData.shouldSeed {
+                DemoDataSeeder.seed(context: modelContainer.mainContext)
+            }
+        #endif
     }
 
     @StateObject private var locationService = LocationService()
