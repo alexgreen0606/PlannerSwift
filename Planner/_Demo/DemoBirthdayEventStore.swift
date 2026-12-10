@@ -2,7 +2,7 @@
 //  DemoBirthdayEventStore.swift
 //  Planner
 //
-//  The simulator never generates the Birthdays calendar's events from Contacts.
+//  The simulator doesn't reliably generate the Birthdays calendar's events from Contacts.
 //  In demo mode, this store adds synthetic birthday events (backed by real contacts)
 //  wherever the Birthdays calendar is searched, so birthdays render exactly like on device.
 //  DEBUG only.
@@ -48,6 +48,24 @@ nonisolated final class DemoBirthdayEventStore: EKEventStore, @unchecked Sendabl
         }
     }()
 
+    private static var calendarsKey: UInt8 = 0
+
+    /// Remembers the requested calendars on the predicate, since its own `calendars` value
+    /// doesn't read back as `[EKCalendar]`. Without this, hidden birthday calendars still show.
+    override func predicateForEvents(
+        withStart startDate: Date,
+        end endDate: Date,
+        calendars: [EKCalendar]?
+    ) -> NSPredicate {
+        let predicate = super.predicateForEvents(withStart: startDate, end: endDate, calendars: calendars)
+        if let calendars {
+            objc_setAssociatedObject(
+                predicate, &Self.calendarsKey, calendars, .OBJC_ASSOCIATION_RETAIN
+            )
+        }
+        return predicate
+    }
+
     override func events(matching predicate: NSPredicate) -> [EKEvent] {
         let events = super.events(matching: predicate)
 
@@ -56,7 +74,7 @@ nonisolated final class DemoBirthdayEventStore: EKEventStore, @unchecked Sendabl
             let end = predicate.value(forKey: "endDate") as? Date
         else { return events }
 
-        let calendars = predicate.value(forKey: "calendars") as? [EKCalendar]
+        let calendars = objc_getAssociatedObject(predicate, &Self.calendarsKey) as? [EKCalendar]
         let birthdayCalendar = (calendars ?? self.calendars(for: .event))
             .first { $0.type == .birthday }
 
@@ -69,7 +87,10 @@ nonisolated final class DemoBirthdayEventStore: EKEventStore, @unchecked Sendabl
         let startYear = calendar.component(.year, from: start)
         let endYear = calendar.component(.year, from: end)
 
-        for person in people {
+        // Note: Newer simulators do generate some birthday events. Only fill in the missing ones.
+        let realBirthdayContactIds = Set(events.compactMap(\.birthdayContactIdentifier))
+
+        for person in people where !realBirthdayContactIds.contains(person.id) {
             for year in startYear...endYear {
                 guard
                     let dayStart = calendar.date(

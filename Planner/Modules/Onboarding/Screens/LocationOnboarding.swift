@@ -9,7 +9,7 @@ import CoreLocation
 import SwiftUI
 
 struct LocationOnboardingView: View {
-    let visitedScreens: Set<OnboardingScreen>
+    let isActive: Bool
     let openNextScreen: () -> Void
 
     @EnvironmentObject private var locationService: LocationService
@@ -18,17 +18,13 @@ struct LocationOnboardingView: View {
 
     var body: some View {
         OnboardingScreenView(
-            screen: OnboardingScreen.location,
-            visitedScreens: visitedScreens,
+            isActive: isActive,
+            video: .location,
             title: "Location",
-            iconConfig: IconConfig(
-                name: "location"
-            ),
             message:
                 "Save time entering locations by using your current location.",
             buttonLabel: "Choose location access",
-            openNextScreen: requestAccess,
-            sample: { EmptyView() }
+            openNextScreen: requestAccess
         )
 
         // MARK: Complete this screen once the access is set.

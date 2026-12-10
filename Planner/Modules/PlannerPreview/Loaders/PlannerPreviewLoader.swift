@@ -47,7 +47,11 @@ struct PlannerPreviewLoaderView<Content: View>: View {
     // MARK: Body
 
     var body: some View {
-        PlannerLoaderView(datestamp: datestamp) { planner in
+        // Note: Days without a stored planner still preview, using the home location.
+        PlannerLoaderView(
+            datestamp: datestamp,
+            usesPlaceholder: true
+        ) { planner in
             PlannerPreviewItemLoaderView(
                 planner: planner,
                 calendarService: calendarService,

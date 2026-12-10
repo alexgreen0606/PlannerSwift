@@ -19,16 +19,27 @@ final class LocationService:
         super.init()
 
         manager.delegate = self
-        manager.desiredAccuracy = kCLLocationAccuracyBest
+
+        // Only the city is used (coordinates are rounded to ~1km), and a coarse fix arrives much
+        // sooner than a precise one.
+        manager.desiredAccuracy = kCLLocationAccuracyKilometer
     }
 
     deinit {
         refreshTask?.cancel()
+        retryTask?.cancel()
     }
+
+    /// How many times a failed location request is retried before waiting for the next refresh.
+    private let MAX_RETRIES = 4
 
     private let manager = CLLocationManager()
 
     private var refreshTask: Task<Void, Never>?
+
+    private var retryTask: Task<Void, Never>?
+
+    private var retryCount = 0
 
     @AppStorage("deviceLocationName") private var deviceLocationName: String = ""
     @AppStorage("deviceLocationTimeZoneId") private var deviceLocationTimeZoneId: String =
@@ -76,6 +87,8 @@ final class LocationService:
     ) {
         guard let latest = locations.last else { return }
 
+        retryCount = 0
+
         let roundedCoordinate = CLLocationCoordinate2D(
             latitude: latest.coordinate.latitude.roundDecimals(to: 2),
             longitude: latest.coordinate.longitude.roundDecimals(to: 2)
@@ -101,6 +114,27 @@ final class LocationService:
         didFailWithError error: Error
     ) {
         print("ERROR LocationService:", error)
+
+        // A request can time out without a fix (indoors, or right after access is granted).
+        // Retry with a growing delay, so the current location still loads soon after.
+        guard
+            (error as? CLError)?.code != .denied,
+            retryCount < MAX_RETRIES
+        else {
+            return
+        }
+
+        retryCount += 1
+
+        let delay = Double(retryCount) * 3
+
+        retryTask?.cancel()
+        retryTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(delay))
+            guard !Task.isCancelled else { return }
+
+            self?.loadDeviceLocation()
+        }
     }
 
     // MARK: - Helpers
@@ -127,6 +161,10 @@ final class LocationService:
                         ?? addressInfo.cityName,
                    let timeZoneId = item.timeZone?.identifier
                 {
+                    // Note: `@AppStorage` doesn't publish from an `ObservableObject`, so announce
+                    // the change. Otherwise open views, like the location form, never see the name.
+                    objectWillChange.send()
+
                     withAnimation {
                         deviceLocationName = city
                         deviceLocationTimeZoneId = timeZoneId

@@ -21,14 +21,14 @@ struct ChecklistItemHeaderView: ToolbarContent {
 
     private var width: CGFloat {
         if listEngine.isSelectMode {
-            return item.type == .checklist ? 190 : 90
+            return item.type == .checklist ? 170 : 50
         }
 
         if isRootFolder || item.type == .checklist {
-            return 270
+            return 250
         }
 
-        return 210
+        return 190
     }
 
     // MARK: - Body

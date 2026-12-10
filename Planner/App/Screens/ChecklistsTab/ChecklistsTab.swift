@@ -31,15 +31,17 @@ struct ChecklistsTabView: View {
     // MARK: Body
 
     var body: some View {
-        content
-            .onChange(of: rootFolder == nil, initial: true) { _, isMissing in
-                if isMissing {
-                    modelContext.ensureRootFolder()
-                }
+        ZStack {
+            content
+        }
+        .onChange(of: rootFolder == nil, initial: true) { _, isMissing in
+            if isMissing {
+                modelContext.ensureRootFolder()
             }
-            .deduplicating(count: rootFolders.count) {
-                modelContext.deduplicateRootFolders()
-            }
+        }
+        .deduplicating(count: rootFolders.count) {
+            modelContext.deduplicateRootFolders()
+        }
     }
 
     @ViewBuilder

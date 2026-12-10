@@ -51,6 +51,7 @@ struct PlannerTabRootView: View {
                             overflowMenu
                         }
                     }
+                    .demoToolbarHidden()
             }
             .navigationDestination(for: PlannerTabPageId.self) {
                 destination in

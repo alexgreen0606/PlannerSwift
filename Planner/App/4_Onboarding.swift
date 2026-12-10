@@ -66,7 +66,6 @@ struct OnboardingView: View {
     @State private var onboardingIndex: Int = 0
 
     @State private var screens: [OnboardingScreen]
-    @State private var visitedScreens: Set<OnboardingScreen> = []
 
     // MARK: - Body
 
@@ -78,20 +77,12 @@ struct OnboardingView: View {
                         Array(screens.enumerated()),
                         id: \.element
                     ) { index, screen in
-                        onboardingScreen(screen)
+                        onboardingScreen(screen, index: index)
                             .opacity(index == onboardingIndex ? 1 : 0)
                             .offset(
                                 x: index == onboardingIndex
                                     ? 0 : index < onboardingIndex ? -800 : 200
                             )
-                    }
-                }
-
-                // MARK: Track which onboarding screens have been opened.
-
-                .task(id: onboardingIndex) {
-                    if onboardingIndex < screens.count {
-                        visitedScreens.insert(screens[onboardingIndex])
                     }
                 }
             } else {
@@ -145,39 +136,42 @@ struct OnboardingView: View {
     // MARK: - View Builders
 
     @ViewBuilder
-    private func onboardingScreen(_ screen: OnboardingScreen)
+    private func onboardingScreen(_ screen: OnboardingScreen, index: Int)
         -> some View
     {
+        let isActive = isOnboarding && index == onboardingIndex
+
         switch screen {
         case .welcome:
             WelcomeOnboardingView(
+                isActive: isActive,
                 openNextScreen: handleScreenCompletion
             )
         case .calendar:
             CalendarOnboardingView(
                 screens: $screens,
-                visitedScreens: visitedScreens,
+                isActive: isActive,
                 openNextScreen: handleScreenCompletion
             )
         case .contacts:
             ContactsOnboardingView(
-                visitedScreens: visitedScreens,
+                isActive: isActive,
                 openNextScreen: handleScreenCompletion
             )
         case .location:
             LocationOnboardingView(
-                visitedScreens: visitedScreens,
+                isActive: isActive,
                 openNextScreen: handleScreenCompletion
             )
         case .home:
             HomeOnboardingView(
-                visitedScreens: visitedScreens,
+                isActive: isActive,
                 settings: settings,
                 openNextScreen: handleScreenCompletion
             )
         case .complete:
             OnboardingCompleteView(
-                visitedScreens: visitedScreens,
+                isActive: isActive,
                 openNextScreen: handleScreenCompletion
             )
         }
@@ -237,7 +231,10 @@ struct OnboardingView: View {
 
     /// Runs at most once a month.
     private func cleanseStorage() {
-        guard lastCleansedMonthstamp != todayService.todaystamp.monthstamp
+        // Note: Skipped mid-import, when a routine series could look ended only because its newer
+        // versions haven't arrived yet. It runs on a later launch instead.
+        guard lastCleansedMonthstamp != todayService.todaystamp.monthstamp,
+            !CloudSyncMonitor.shared.isImporting
         else {
             return
         }
@@ -245,7 +242,9 @@ struct OnboardingView: View {
         lastCleansedMonthstamp = todayService.todaystamp.monthstamp
 
         modelContext.deleteStaleData(
-            minStartOfDay: todayService.minStartOfDay
+            minStartOfDay: todayService.minStartOfDay,
+            maxStartOfDay: todayService.maxStartOfDay,
+            calendarStore: calendarService.calendarStore
         )
 
         modelContext.safeSave("Onboarding cleanseStorage")

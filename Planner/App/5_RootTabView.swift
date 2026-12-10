@@ -136,6 +136,7 @@ struct RootTabView: View {
                     )
                 )
                 .interactiveDismissDisabled(true)
+                .demoStatusBarHidden()
         }
     }
 

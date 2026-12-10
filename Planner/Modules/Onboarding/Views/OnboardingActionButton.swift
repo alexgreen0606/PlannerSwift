@@ -15,8 +15,8 @@ struct OnboardingActionButtonView: View {
     @AppStorage("accentColor") var accentColor: AccentColor =
         .blue
 
-    private var buttonShape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: 20)
+    private var buttonShape: Capsule {
+        Capsule()
     }
 
     // MARK: - Body

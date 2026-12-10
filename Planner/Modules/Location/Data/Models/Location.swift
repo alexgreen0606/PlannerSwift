@@ -71,6 +71,10 @@ extension Location {
         plannerEvents ?? []
     }
 
+    var safeRoutineEventPlannerStates: [RoutineEventPlannerState] {
+        routineEventPlannerStates ?? []
+    }
+
     var coordinateId: String {
         CLLocationCoordinate2D(
             latitude: latitude,

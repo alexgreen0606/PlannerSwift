@@ -9,13 +9,9 @@ import SwiftData
 import SwiftUI
 
 struct HomeOnboardingView: View {
-    let visitedScreens: Set<OnboardingScreen>
+    let isActive: Bool
     let settings: Settings
     let openNextScreen: () -> Void
-
-    private let BIRTHDAY_CHIP_SCALE = 1.3
-
-    private let HOME_CHIP_ID = "home"
 
     @AppStorage("accentColor") var accentColor: AccentColor =
         .blue
@@ -26,61 +22,30 @@ struct HomeOnboardingView: View {
 
     @State private var homeLocation: Location? = nil
 
-    @Namespace private var namespace
-
-    private var chipIconConfig: IconConfig {
-        guard homeLocation != nil else {
-            return IconConfig(
-                name: "house",
-                primaryColor: accentColor.swiftUiColor
-            )
-        }
-
-        return IconConfig(
-            name: "mappin.and.ellipse",
-            primaryColor: accentColor.swiftUiColor
-        )
-    }
-
     // MARK: - Body
 
     var body: some View {
         OnboardingScreenView(
-            screen: OnboardingScreen.home,
-            visitedScreens: visitedScreens,
+            isActive: isActive,
             title: "Home Location",
-            iconConfig: IconConfig(
-                name: "house"
-            ),
             message:
                 "Your home location keeps event times accurate when planning across different time zones.",
-            buttonLabel: "Save home location",
-            hideButton: homeLocation == nil,
-            openNextScreen: saveSelection,
-            sample: homeSample
-        )
-    }
-
-    // MARK: - View Builders
-
-    private func homeSample() -> some View {
-        AdornedValue(
-            homeLocation?.name ?? "Select Home Location",
-            iconConfig: chipIconConfig,
-            color: homeLocation != nil ? Color.label : accentColor.swiftUiColor,
-            scale: BIRTHDAY_CHIP_SCALE
-        )
-        .glassChip(height: PlannerLayout.CHIP_HEIGHT * BIRTHDAY_CHIP_SCALE) {
-            showLocationSheet = true
+            buttonLabel: "Choose home location",
+            openNextScreen: {
+                showLocationSheet = true
+            }
+        ) {
+            Image(systemName: "house.fill")
+                .font(.system(size: 96))
+                .foregroundStyle(accentColor.swiftUiColor)
         }
-        .matchedTransitionSource(
-            id: HOME_CHIP_ID,
-            in: namespace
-        )
 
         // MARK: Location Search Form
 
-        .sheet(isPresented: $showLocationSheet) {
+        .sheet(
+            isPresented: $showLocationSheet,
+            onDismiss: saveSelection
+        ) {
             LocationFormView(
                 variant: .home,
                 initialLocation: homeLocation,
@@ -89,17 +54,12 @@ struct HomeOnboardingView: View {
                     homeLocation = location
                 }
             )
-            .navigationTransition(
-                .zoom(
-                    sourceID: HOME_CHIP_ID,
-                    in: namespace
-                )
-            )
         }
     }
 
     // MARK: - Functions
 
+    /// Saves the chosen home and moves on once the sheet is gone. Stays put if none was chosen.
     private func saveSelection() {
         guard let homeLocation else {
             return
@@ -109,6 +69,9 @@ struct HomeOnboardingView: View {
             in: settings,
             to: homeLocation
         )
-        openNextScreen()
+
+        withAnimation {
+            openNextScreen()
+        }
     }
 }

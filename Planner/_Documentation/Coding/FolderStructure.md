@@ -93,7 +93,7 @@ When one screen switches between several views, as `PlannerTab` does between lis
 | **Event** | The shared sort-date algorithm (`SortDateGenerator`). |
 | **EventKit** | Access to the system calendar: `CalendarService`, `PlannerEkEventLoader`, `EkEventPlannerState` (Planner-only state for calendar events), and EventKit extensions. |
 | **Location** | `Location` model, `LocationService` (device location), `LocationSearchService`, and the location form. |
-| **Onboarding** | The onboarding flow: shared frame and buttons (`Views/`) and each step (`Screens/`). |
+| **Onboarding** | The onboarding flow: the shared screen layout, demo video player and button (`Views/`), each step (`Screens/`), and the looping demo videos (`Videos/`). |
 | **Planner** | `Planner` (one day), plus `PlannerService` (list, search, and weather syncing), `PlannerCoverStore`, `TodayService`, `PlannerLoader`, and `PlannerHeader`. |
 | **PlannerEvent** | `PlannerEvent` SwiftData model: predicates, operations, and flagging/carry-over. |
 | **PlannerItem** | `PlannerItem`, the shared row model for planner events, calendar events, and routine occurrences. Includes the planner loaders (`PlannerContextLoader`, `PlannerItemContextLoader`, `EkEventPlannerStateLoader`) and the types they produce, item operations, deletion confirmations, adornments, the event form sheet, and the transfer events form. |

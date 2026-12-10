@@ -92,34 +92,21 @@ struct PlannerRootView: View {
     var body: some View {
         ToastRootView(listEngine: plannerEngine) {
             NavigationStack {
-                ScrollViewReader { scrollProxy in
-                    PlannerContentsListView(
-                        showLocationSheet: $showLocationSheet,
-                        planner: planner,
-                        startOfDay: startOfDay,
-                        plannerLocation: plannerLocation,
-                        sortedListItems: sortedListItems,
-                        sortedPendingListItems: sortedPendingListItems,
-                        sortedCompleteListItems: sortedCompleteListItems,
-                        sortedChipItems: sortedChipItems,
-                        sortedBirthdayItems: sortedBirthdayItems,
-                        showCompleted: planner.showCompleted,
-                        scrollProxy: scrollProxy,
-                        settings: settings,
-                        namespace: namespace,
-                        createItem: createItem,
-                        openItem: openItem
-                    )
-                    .safeAreaBar(edge: .bottom) {
-                        actionToolbar(scrollProxy: scrollProxy)
+                #if DEBUG
+                    if DemoData.showsChipStage {
+                        DemoChipStageView(
+                            showLocationSheet: $showLocationSheet,
+                            planner: planner,
+                            sortedBirthdayItems: sortedBirthdayItems,
+                            settings: settings,
+                            namespace: namespace
+                        )
+                    } else {
+                        plannerContents
                     }
-                    .toolbar {
-                        topLeadingToolbar
-                        headerToolbar
-                        topTrailingToolbar
-                    }
-                    .navigationBarTitleDisplayMode(.inline)
-                }
+                #else
+                    plannerContents
+                #endif
             }
 
             // MARK: Transfer Events Form
@@ -146,6 +133,39 @@ struct PlannerRootView: View {
                 settings: settings,
                 namespace: namespace
             )
+        }
+    }
+
+    // MARK: - Contents
+
+    private var plannerContents: some View {
+        ScrollViewReader { scrollProxy in
+            PlannerContentsListView(
+                showLocationSheet: $showLocationSheet,
+                planner: planner,
+                startOfDay: startOfDay,
+                plannerLocation: plannerLocation,
+                sortedListItems: sortedListItems,
+                sortedPendingListItems: sortedPendingListItems,
+                sortedCompleteListItems: sortedCompleteListItems,
+                sortedChipItems: sortedChipItems,
+                sortedBirthdayItems: sortedBirthdayItems,
+                showCompleted: planner.showCompleted,
+                scrollProxy: scrollProxy,
+                settings: settings,
+                namespace: namespace,
+                createItem: createItem,
+                openItem: openItem
+            )
+            .safeAreaBar(edge: .bottom) {
+                actionToolbar(scrollProxy: scrollProxy)
+            }
+            .toolbar {
+                topLeadingToolbar
+                headerToolbar
+                topTrailingToolbar
+            }
+            .navigationBarTitleDisplayMode(.inline)
         }
     }
 

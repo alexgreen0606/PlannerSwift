@@ -8,7 +8,7 @@
 import SwiftUI
 
 struct OnboardingCompleteView: View {
-    let visitedScreens: Set<OnboardingScreen>
+    let isActive: Bool
     let openNextScreen: () -> Void
 
     @AppStorage("accentColor") var accentColor: AccentColor =
@@ -18,17 +18,17 @@ struct OnboardingCompleteView: View {
 
     var body: some View {
         OnboardingScreenView(
-            screen: OnboardingScreen.complete,
-            visitedScreens: visitedScreens,
+            isActive: isActive,
             title: "You're all set!",
-            iconConfig: IconConfig(
-                name: "checkmark.circle"
-            ),
             message:
-                "Customize your experience even more on the Settings page. Happy planning!",
+                "Customize your experience even more in Settings. Happy planning!",
             buttonLabel: "Enter planner",
-            openNextScreen: openNextScreen,
-            sample: { EmptyView() }
-        )
+            openNextScreen: openNextScreen
+        ) {
+            Image(systemName: "checkmark.circle.fill")
+                .font(.system(size: 96))
+                .foregroundStyle(accentColor.swiftUiColor)
+                .symbolEffect(.bounce, value: isActive)
+        }
     }
 }

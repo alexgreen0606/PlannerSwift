@@ -87,6 +87,12 @@ struct PlannerCalendarView: View {
                 _ in
                 scrollToCurrentWeek(proxy: proxy)
             }
+            #if DEBUG
+                .task {
+                    guard DemoData.scene == .calendar else { return }
+                    await runDemoScrollLoop(proxy: proxy)
+                }
+            #endif
         }
         .background(Color.appBackground.ignoresSafeArea())
     }
@@ -103,6 +109,29 @@ struct PlannerCalendarView: View {
         let todayIndex = calendarDatestamps(for: 0).firstIndex(of: todayService.todaystamp)
         return CalendarWeekID(monthOffset: 0, week: (todayIndex ?? 0) / 7)
     }
+
+    #if DEBUG
+        /// Scrolls slowly through this month and next, then back, forever, for the calendar demo video.
+        /// Note: Driven by the app rather than simulated drags, so it always returns to exactly where
+        /// it started and the video loops seamlessly.
+        private func runDemoScrollLoop(proxy: ScrollViewProxy) async {
+            let endOfNextMonth = CalendarWeekID(monthOffset: 1, week: 1)
+
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(2))
+                withAnimation(.easeInOut(duration: 10)) {
+                    proxy.scrollTo(endOfNextMonth, anchor: .top)
+                }
+
+                try? await Task.sleep(for: .seconds(12))
+                withAnimation(.easeInOut(duration: 10)) {
+                    scrollToCurrentWeek(proxy: proxy)
+                }
+
+                try? await Task.sleep(for: .seconds(10))
+            }
+        }
+    #endif
 
     private func monthstamp(for offset: Int) -> String {
         CalendarDatestampCache.shared.monthstamp(for: offset)

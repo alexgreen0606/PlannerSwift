@@ -2,8 +2,8 @@
 //  DemoDataSeeder.swift
 //  Planner
 //
-//  Seeds rich demo data for App Store screenshots.
-//  DEBUG only. Runs when the app launches with the `-seedDemoData` argument.
+//  Seeds rich demo data for App Store screenshots and the onboarding demo videos.
+//  DEBUG only. Runs when the app launches with the `-seedDemoData` argument (plus an optional `-demoScene <name>`).
 //
 
 #if DEBUG
@@ -26,6 +26,39 @@ nonisolated enum DemoData {
         ProcessInfo.processInfo.arguments.contains("-seedDemoData")
     }
 
+    /// Hides the status bar, so recorded demo videos show the app right up to the top edge.
+    static var hidesStatusBar: Bool {
+        ProcessInfo.processInfo.arguments.contains("-hideStatusBar")
+    }
+
+    /// Which data set to seed. Pass `-demoScene <name>` alongside `-seedDemoData`.
+    /// Note: The non-full scenes seed only what their onboarding demo video needs.
+    enum Scene: String {
+        case full
+        case calendar
+        case contacts
+        case location
+    }
+
+    static var scene: Scene {
+        let args = ProcessInfo.processInfo.arguments
+        guard
+            let index = args.firstIndex(of: "-demoScene"),
+            index + 1 < args.count
+        else { return .full }
+        return Scene(rawValue: args[index + 1]) ?? .full
+    }
+
+    /// The calendar demo video shows only the calendar and its month header, without the toolbar buttons.
+    static var hidesToolbar: Bool {
+        scene == .calendar
+    }
+
+    /// The contacts and location demo videos show only their chip, centered on an empty screen.
+    static var showsChipStage: Bool {
+        scene == .contacts || scene == .location
+    }
+
     static let home = (
         name: "Austin", subtitle: "Texas, United States",
         lat: 30.2672, lon: -97.7431, tz: "America/Chicago"
@@ -41,6 +74,10 @@ nonisolated enum DemoData {
     static let tokyo = (
         name: "Tokyo", subtitle: "Japan",
         lat: 35.6762, lon: 139.6503, tz: "Asia/Tokyo"
+    )
+    static let madison = (
+        name: "Madison", subtitle: "Wisconsin, United States",
+        lat: 43.0731, lon: -89.4012, tz: "America/Chicago"
     )
 }
 
@@ -60,7 +97,8 @@ enum DemoDataSeeder {
     ]
 
     static func seed(context: ModelContext) {
-        print("DEMO: Seeding demo data…")
+        let scene = DemoData.scene
+        print("DEMO: Seeding demo data (\(scene.rawValue))…")
 
         wipe(context: context)
 
@@ -85,6 +123,19 @@ enum DemoDataSeeder {
         let calendars = seedCalendars(store: store, settings: settings)
 
         removeSampleContacts()
+        restoreStashedBirthday()
+        applyContactPhotoIfRequested()
+
+        // MARK: Scenes
+
+        if scene != .full {
+            seedScene(scene, context: context, store: store, calendars: calendars,
+                      settings: settings, today: today)
+            return
+        }
+
+        // Today's birthday is Emma's, the same contact the onboarding videos show.
+        moveBirthdayToToday(today: today)
 
         let birthdayCalendars = store.calendars(for: .event).filter { $0.type == .birthday }
         let birthdays = store.events(matching: store.predicateForEvents(
@@ -144,6 +195,297 @@ enum DemoDataSeeder {
             print("DEMO: Removed \(count) sample contacts.")
         } catch {
             print("DEMO ERROR removing contacts: \(error)")
+        }
+    }
+
+    // MARK: - Onboarding Video Scenes
+
+    private static func seedScene(
+        _ scene: DemoData.Scene,
+        context: ModelContext,
+        store: EKEventStore,
+        calendars: [String: EKCalendar],
+        settings: Settings,
+        today: DateInRegion
+    ) {
+        let builder = DemoBuilder(
+            context: context,
+            store: store,
+            calendars: calendars,
+            today: today
+        )
+
+        // The calendar video opens on the calendar page, and the others open Today from the list.
+        // Note: The calendar video hides the toolbar, so its mode toggle can't be tapped.
+        UserDefaults.standard.set(
+            scene == .calendar ? "calendar" : "list",
+            forKey: "plannerTabMode"
+        )
+
+        switch scene {
+        case .calendar:
+            // Calendar events only: no planner events, routines, trips or birthdays.
+            hideBirthdayCalendars(store: store, settings: settings)
+            seedCalendarScene(builder)
+        case .contacts:
+            // Today holds a single birthday and nothing else.
+            moveBirthdayToToday(today: today)
+        case .location:
+            // Today is empty, and its planner location is Madison.
+            hideBirthdayCalendars(store: store, settings: settings)
+            let madison = makeLocation(DemoData.madison)
+            context.insert(madison)
+            builder.planner(0).location = madison
+        case .full:
+            break
+        }
+
+        builder.finalize()
+
+        do {
+            try context.save()
+            try store.commit()
+            print("DEMO: Done.")
+        } catch {
+            print("DEMO ERROR: \(error)")
+        }
+    }
+
+    private static func hideBirthdayCalendars(store: EKEventStore, settings: Settings) {
+        for calendar in store.calendars(for: .event) where calendar.type == .birthday {
+            settings.hiddenCalendarIds.insert(calendar.calendarIdentifier)
+        }
+    }
+
+    /// Fills this month and next with calendar events for the scrolling calendar demo.
+    private static func seedCalendarScene(_ b: DemoBuilder) {
+        let thisMonth = b.today.dateAtStartOf(.month)
+        let nextMonth = (b.today + 1.months).dateAtStartOf(.month)
+
+        typealias Spec = (day: Int, title: String, calendar: String, start: (Int, Int)?)
+
+        let thisMonthSpecs: [Spec] = [
+            (1, "Climbing gym", "Fitness", (18, 0)),
+            (3, "Book club", "Social", (19, 0)),
+            (5, "Brunch with Ava", "Social", (11, 0)),
+            (7, "Payday", "Finance", nil),
+            (7, "v4.0 launch review", "Work", (10, 30)),
+            (7, "Hot yoga", "Fitness", (17, 30)),
+            (8, "Farmers market", "Personal", (9, 0)),
+            (9, "Call Mom", "Family", (10, 0)),
+            (10, "Sprint planning", "Work", (10, 0)),
+            (11, "Holiday party", "Work", (18, 30)),
+            (12, "Spin class", "Fitness", (18, 0)),
+            (14, "Dentist", "Personal", (15, 0)),
+            (15, "Ski lesson", "Fitness", (10, 0)),
+            (16, "Concert", "Social", (20, 0)),
+            (18, "Sprint demo", "Work", (15, 0)),
+            (19, "Gingerbread night", "Family", (18, 30)),
+            (21, "Rent due", "Finance", nil),
+            (22, "Flight to Chicago", "Personal", (9, 0)),
+            (24, "Christmas Eve", "Holidays", nil),
+            (25, "Christmas Day", "Holidays", nil),
+            (25, "Christmas dinner", "Family", (17, 0)),
+            (27, "Flight home", "Personal", (13, 0)),
+            (29, "Hot yoga", "Fitness", (17, 30)),
+            (31, "New Year's Eve", "Holidays", nil),
+            (31, "NYE party", "Social", (21, 0)),
+        ]
+
+        let nextMonthSpecs: [Spec] = [
+            (1, "New Year's Day", "Holidays", nil),
+            (3, "Long run", "Fitness", (8, 0)),
+            (5, "Q1 kickoff", "Work", (9, 30)),
+            (7, "Payday", "Finance", nil),
+            (8, "Dinner with Marcus", "Social", (19, 30)),
+            (10, "Call Mom", "Family", (10, 0)),
+            (12, "1:1 with Priya", "Work", (11, 0)),
+            (14, "Spin class", "Fitness", (18, 0)),
+            (16, "Game night", "Social", (19, 0)),
+            (18, "Haircut", "Personal", (12, 0)),
+            (20, "Design review", "Work", (14, 0)),
+            (21, "Pay credit card", "Finance", nil),
+            (23, "Brunch with Jake", "Social", (11, 0)),
+            (25, "Hot yoga", "Fitness", (17, 30)),
+            (27, "Sprint demo", "Work", (15, 0)),
+            (29, "Date night", "Social", (19, 30)),
+            (31, "Climbing gym", "Fitness", (18, 0)),
+        ]
+
+        for (month, specs) in [(thisMonth, thisMonthSpecs), (nextMonth, nextMonthSpecs)] {
+            for spec in specs where spec.day <= month.monthDays {
+                let date = month + (spec.day - 1).days
+                let offset = Int((date.date.timeIntervalSince(b.today.date) / 86_400).rounded())
+                if let start = spec.start {
+                    b.ek(spec.title, calendar: spec.calendar, day: offset, start: start, minutes: 60)
+                } else {
+                    b.allDay(spec.title, calendar: spec.calendar, day: offset)
+                }
+            }
+        }
+    }
+
+    // MARK: - Birthday Stash
+
+    /// Holds a contact's real birthday while the contacts scene moves it to today.
+    private static let birthdayStashKey = "demoBirthdayStash"
+
+    /// Fictional details added to the contact while the contacts scene runs, so its card is long
+    /// enough to scroll. They're matched by value and removed when the birthday is restored.
+    private static let demoPhone = CNPhoneNumber(stringValue: "(608) 555-0142")
+    private static let demoEmail = "emma.walsh@example.com" as NSString
+    private static let demoAddress: CNPostalAddress = {
+        let address = CNMutablePostalAddress()
+        address.street = "123 State St"
+        address.city = "Madison"
+        address.state = "WI"
+        address.postalCode = "53703"
+        return address
+    }()
+
+    private static let contactDetailKeys = [
+        CNContactPhoneNumbersKey, CNContactEmailAddressesKey, CNContactPostalAddressesKey,
+    ] as [CNKeyDescriptor]
+
+    /// Moves the first photographed contact's birthday to today, stashing the original.
+    private static func moveBirthdayToToday(today: DateInRegion) {
+        let contactStore = CNContactStore()
+        let keys = [
+            CNContactBirthdayKey, CNContactThumbnailImageDataKey,
+            CNContactGivenNameKey, CNContactFamilyNameKey,
+        ] as [CNKeyDescriptor] + contactDetailKeys
+
+        guard
+            let contact = (try? contactStore.unifiedContacts(
+                matching: NSPredicate(value: true), keysToFetch: keys
+            ))?
+            .sorted(by: { $0.givenName < $1.givenName })
+            .first(where: { $0.thumbnailImageData != nil && $0.birthday != nil }),
+            let original = contact.birthday,
+            let mutable = contact.mutableCopy() as? CNMutableContact
+        else {
+            print("DEMO ERROR: No contact with a photo and birthday.")
+            return
+        }
+
+        UserDefaults.standard.set(
+            [
+                "id": contact.identifier,
+                "year": original.year ?? 0,
+                "month": original.month ?? 1,
+                "day": original.day ?? 1,
+            ],
+            forKey: birthdayStashKey
+        )
+
+        var birthday = DateComponents()
+        birthday.year = original.year
+        birthday.month = today.month
+        birthday.day = today.day
+        mutable.birthday = birthday
+
+        mutable.phoneNumbers.append(
+            CNLabeledValue(label: CNLabelPhoneNumberMobile, value: demoPhone)
+        )
+        mutable.emailAddresses.append(
+            CNLabeledValue(label: CNLabelHome, value: demoEmail)
+        )
+        mutable.postalAddresses.append(
+            CNLabeledValue(label: CNLabelHome, value: demoAddress)
+        )
+
+        let request = CNSaveRequest()
+        request.update(mutable)
+        do {
+            try contactStore.execute(request)
+            print("DEMO: Moved \(contact.givenName)'s birthday to today.")
+        } catch {
+            print("DEMO ERROR moving birthday: \(error)")
+        }
+    }
+
+    /// Replaces the birthday contact's photo with the image at `-demoContactPhoto <path>`, if passed.
+    /// Note: Permanent. It's for giving the demo device's contact a nicer photo once.
+    private static func applyContactPhotoIfRequested() {
+        let args = ProcessInfo.processInfo.arguments
+        guard
+            let index = args.firstIndex(of: "-demoContactPhoto"),
+            index + 1 < args.count
+        else { return }
+
+        guard let imageData = FileManager.default.contents(atPath: args[index + 1]) else {
+            print("DEMO ERROR: No image at \(args[index + 1]).")
+            return
+        }
+
+        let contactStore = CNContactStore()
+        let keys = [
+            CNContactBirthdayKey, CNContactThumbnailImageDataKey, CNContactImageDataKey,
+            CNContactGivenNameKey,
+        ] as [CNKeyDescriptor]
+
+        // Note: The same contact `moveBirthdayToToday` picks.
+        guard
+            let contact = (try? contactStore.unifiedContacts(
+                matching: NSPredicate(value: true), keysToFetch: keys
+            ))?
+            .sorted(by: { $0.givenName < $1.givenName })
+            .first(where: { $0.thumbnailImageData != nil && $0.birthday != nil }),
+            let mutable = contact.mutableCopy() as? CNMutableContact
+        else {
+            print("DEMO ERROR: No contact with a photo and birthday.")
+            return
+        }
+
+        mutable.imageData = imageData
+
+        let request = CNSaveRequest()
+        request.update(mutable)
+        do {
+            try contactStore.execute(request)
+            print("DEMO: Set \(contact.givenName)'s photo.")
+        } catch {
+            print("DEMO ERROR setting contact photo: \(error)")
+        }
+    }
+
+    /// Puts back the birthday the contacts scene moved, if any.
+    private static func restoreStashedBirthday() {
+        guard
+            let stash = UserDefaults.standard.dictionary(forKey: birthdayStashKey),
+            let id = stash["id"] as? String,
+            let month = stash["month"] as? Int,
+            let day = stash["day"] as? Int
+        else { return }
+
+        let contactStore = CNContactStore()
+        guard
+            let contact = try? contactStore.unifiedContact(
+                withIdentifier: id,
+                keysToFetch: [CNContactBirthdayKey] as [CNKeyDescriptor]
+                    + contactDetailKeys
+            ),
+            let mutable = contact.mutableCopy() as? CNMutableContact
+        else { return }
+
+        var birthday = DateComponents()
+        let year = stash["year"] as? Int ?? 0
+        birthday.year = year == 0 ? nil : year
+        birthday.month = month
+        birthday.day = day
+        mutable.birthday = birthday
+
+        mutable.phoneNumbers.removeAll { $0.value == demoPhone }
+        mutable.emailAddresses.removeAll { $0.value == demoEmail }
+        mutable.postalAddresses.removeAll { $0.value == demoAddress }
+
+        let request = CNSaveRequest()
+        request.update(mutable)
+        do {
+            try contactStore.execute(request)
+            UserDefaults.standard.removeObject(forKey: birthdayStashKey)
+        } catch {
+            print("DEMO ERROR restoring birthday: \(error)")
         }
     }
 
@@ -274,7 +616,7 @@ enum DemoDataSeeder {
         b.completeRoutine("Journal & coffee", day: d0)
         b.ek("v4.0 launch review", calendar: "Work", day: d0, start: (10, 30), minutes: 60,
              location: "Studio 3B")
-        b.event("Lunch with Sofia", day: d0, time: (12, 0),
+        b.event("Lunch with Emma", day: d0, time: (12, 0),
                 location: ("Uchi", "801 S Lamar Blvd, Austin, TX", 30.2569, -97.7631),
                 notes: "Reservation for two. Bring her gift.")
         b.event("Book flights for Tokyo", day: d0, slot: (13, 0), flagged: true)

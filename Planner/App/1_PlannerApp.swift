@@ -74,6 +74,7 @@ struct PlannerApp: App {
                 .preferredColorScheme(appColorScheme.colorScheme)
                 .environmentObject(locationService)
                 .environmentObject(locationSearchService)
+                .demoStatusBarHidden()
         }
         .modelContainer(modelContainer)
     }
