@@ -206,6 +206,7 @@ struct ChecklistItemFormView: View {
                             .offset(y: 16)
                         }
                     }
+                    .frame(width: 56, alignment: .center)
                     .contentShape(Rectangle())
                     .onTapGesture {
                         draftChecklistItem.color = .accent

@@ -10,35 +10,13 @@ import SwiftUI
 struct ChecklistItemHeaderView: ToolbarContent {
     let item: ChecklistItem
 
-    @AppStorage("accentColor") var accentColor: AccentColor =
-        .blue
-
-    @EnvironmentObject private var listEngine: ListEngine<ChecklistItem>
-
-    private var isRootFolder: Bool {
-        item.parent == nil
-    }
-
-    private var width: CGFloat {
-        if listEngine.isSelectMode {
-            return item.type == .checklist ? 170 : 50
-        }
-
-        if isRootFolder || item.type == .checklist {
-            return 250
-        }
-
-        return 190
-    }
-
     // MARK: - Body
 
     var body: some ToolbarContent {
-        ToolbarItem(placement: .topBarLeading) {
+        ToolbarItem(placement: .principal) {
             PageTitle(item.title)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
-                .frame(width: width, alignment: .leading)
         }
         .sharedBackgroundVisibility(.hidden)
     }

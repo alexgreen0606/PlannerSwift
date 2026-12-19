@@ -34,8 +34,8 @@ struct PlannerContentsListView: View {
     @Environment(\.modelContext) private var modelContext
     @EnvironmentObject private var calendarService: CalendarService
     @EnvironmentObject private var todayService: TodayService
-    @EnvironmentObject private var plannerEngine: ListEngine<PlannerItem>
-    @EnvironmentObject private var plannerCoverStore: PlannerCoverStore
+    @Environment(ListEngine<PlannerItem>.self) private var plannerEngine
+    @Environment(\.showPlannerDay) private var showPlannerDay
 
     // MARK: - Body
 
@@ -107,7 +107,8 @@ struct PlannerContentsListView: View {
             targetIndex: to,
             sortedPendingItems: sortedPendingListItems,
             sortedItems: sortedListItems,
-            startOfDay: startOfDay
+            startOfDay: startOfDay,
+            todaystamp: todayService.todaystamp
         )
     }
 
@@ -122,12 +123,13 @@ struct PlannerContentsListView: View {
         modelContext.handlePlannerItemChange(
             item,
             in: planner,
+            sortedItems: sortedListItems,
             startOfDay: startOfDay,
             plannerLocation: plannerLocation,
             ekEventStore: calendarService.ekEventStore,
             showToast: showToast,
             todayService: todayService,
-            plannerCoverStore: plannerCoverStore,
+            showPlannerDay: showPlannerDay,
             settings: settings
         )
     }

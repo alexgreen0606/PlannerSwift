@@ -5,8 +5,6 @@
 //  Created by Alex Green on 11/22/26.
 //
 
-import Combine
-import SwiftData
 import SwiftUI
 
 /// Renders any `ListItem`. Items don't need to be
@@ -106,7 +104,7 @@ struct SortableTextfieldListView<
     }
 
     @Environment(\.scenePhase) private var scenePhase
-    @EnvironmentObject private var listEngine: ListEngine<Item>
+    @Environment(ListEngine<Item>.self) private var listEngine
 
     private var emptyPendingLabel: LocalizedStringKey {
         "No \(!sortedCompletedItems.isEmpty ? "more " : "")\(itemsLabel.lowercased())"
@@ -188,7 +186,7 @@ struct SortableTextfieldListView<
     private var floatingInfoView: some View {
         floatingInfo
             .padding(.horizontal)
-            .padding(.top, 4)
+            .padding(.top, 8)
             .padding(.bottom, -(ListLayout.SEPARATOR_HEIGHT / 2))
     }
 
@@ -197,16 +195,18 @@ struct SortableTextfieldListView<
         Section {
             SeparatorView(settings: settings) {
                 if !listEngine.isSelectMode {
-                    attemptCreateItem(at: 0)
+                    attemptCreateItem(at: 0, in: .pending)
                 }
             }
             .listRowInsets(EdgeInsets())
             .discreetListItem()
 
+            let pendingIndices = indicesById(sortedPendingItems)
+
             let items = ForEach(sortedPendingItems, id: \.id) { item in
                 RowView(
                     item: item,
-                    index: indexOf(item, in: sortedPendingItems),
+                    index: pendingIndices[item.id] ?? 0,
                     hideToggle: hideToggles,
                     tint: tint(item),
                     customToggleConfig: toggleConfig(item),
@@ -217,7 +217,9 @@ struct SortableTextfieldListView<
                     namespace: namespace,
                     settings: settings,
                     listEngine: listEngine,
-                    createItem: attemptCreateItem,
+                    createItem: { index in
+                        attemptCreateItem(at: index, in: .pending)
+                    },
                     deleteItem: deleteItem,
                     onCommit: onCommitItem,
                     onAdornmentClick: onAdornmentClick
@@ -232,7 +234,7 @@ struct SortableTextfieldListView<
 
             SeparatorView(settings: settings) {
                 if !listEngine.isSelectMode {
-                    attemptCreateItem(at: sortedPendingItems.count)
+                    attemptCreateItem(at: sortedPendingItems.count, in: .pending)
                 }
             }
             .id(ListIds.PENDING_ITEMS)
@@ -265,10 +267,12 @@ struct SortableTextfieldListView<
     private var completedSection: some View {
         if showCompleted {
             Section {
+                let completedIndices = indicesById(sortedCompletedItems)
+
                 ForEach(sortedCompletedItems, id: \.id) { item in
                     RowView(
                         item: item,
-                        index: indexOf(item, in: sortedCompletedItems),
+                        index: completedIndices[item.id] ?? 0,
                         hideToggle: hideToggles,
                         tint: tint(item),
                         customToggleConfig: toggleConfig(item),
@@ -276,8 +280,15 @@ struct SortableTextfieldListView<
                         rightAdornment: rightAdornment(item),
                         bottomAdornment: bottomAdornment(item),
                         showCompleted: showCompleted,
+                        namespace: namespace,
                         settings: settings,
-                        listEngine: listEngine
+                        listEngine: listEngine,
+                        createItem: { index in
+                            attemptCreateItem(at: index, in: .completed)
+                        },
+                        deleteItem: deleteItem,
+                        onCommit: onCommitItem,
+                        onAdornmentClick: onAdornmentClick
                     )
                 }
 
@@ -385,27 +396,34 @@ struct SortableTextfieldListView<
         moveItem(sourceIndex, insertionIndex)
     }
 
-    private func attemptCreateItem(at index: Int) {
-        guard canCreateItem(at: index, in: sortedPendingItems) else {
+    /// - Parameter index: The new item's index within `section`.
+    private func attemptCreateItem(at index: Int, in section: ListSection) {
+        let sectionItems =
+            section == .pending ? sortedPendingItems : sortedCompletedItems
+
+        guard canCreateItem(at: index, in: sectionItems) else {
             return
         }
 
+        // Note: Works for either section, since it places the item between its section neighbors.
         let insertionIndex = getInsertionIndex(
             pendingIndex: index,
-            sortedPendingItems: sortedPendingItems,
+            sortedPendingItems: sectionItems,
             sortedItems: sortedItems
         )
 
-        createItem(insertionIndex)
+        // The new item stays in this section until its editing ends.
+        listEngine.createItem(in: section) {
+            createItem(insertionIndex)
+        }
     }
 
-    private func indexOf(
-        _ item: Item,
-        in items: [Item]
-    ) -> Int {
-        return items.firstIndex(
-            where: { $0.id == item.id }
-        ) ?? 0
+    /// Maps each item to its index, so rows look up their index in O(1).
+    private func indicesById(_ items: [Item]) -> [Item.ID: Int] {
+        Dictionary(
+            items.enumerated().map { ($1.id, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
     }
 }
 

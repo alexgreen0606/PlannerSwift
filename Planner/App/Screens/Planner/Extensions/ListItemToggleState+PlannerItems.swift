@@ -11,9 +11,9 @@ import SwiftData
 extension ListItemToggleState where Item == PlannerItem {
     /// Toggles completion for Planner-owned, EventKit-owned, and routine items.
     ///
-    /// Timed calendar events receive an `EkEventPlannerState` as soon as their planner loads
-    /// (see `ModelContext.placePlannerItems`). As a fallback (e.g. a toggle before that state
-    /// is picked up), one is created at the item's current position.
+    /// Calendar events receive an `EkEventPlannerState` when first placed or toggled. A state
+    /// created here has no position, so the event stays where the list shows it (see
+    /// `PlannerItem.plannerOrder`).
     static func completion(
         modelContext: @escaping () -> ModelContext?
     ) -> ListItemToggleState<PlannerItem> {
@@ -32,7 +32,6 @@ extension ListItemToggleState where Item == PlannerItem {
 
                     guard let modelContext = modelContext() else { return }
 
-                    modelContext.setSortDate(item.sortDate, for: item)
                     modelContext.ensureEkEventPlannerState(for: ekEvent)
                         .isCompleted = isCompleted
                 

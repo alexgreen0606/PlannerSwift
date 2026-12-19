@@ -123,16 +123,32 @@ extension TestEnvironment {
             PlannerItem(routineEventOccurrence: $0, startOfDay: startOfDay)
         }
 
-        return (events + routine).sorted(by: PlannerItem.isOrderedBefore)
+        return PlannerItem.plannerOrder(
+            events + routine,
+            startOfDay: startOfDay,
+            todaystamp: todaystamp
+        )
     }
 
-    /// Runs the placement that happens when the planner `days` from today is opened.
+    /// The planner's list items, in list order.
+    func sortedPlannerItems(in planner: Planner) -> [PlannerItem] {
+        let days = Int(
+            (planner.startOfDay(settings: settings).date
+                .timeIntervalSince(todayStartOfDay.date) / 86_400).rounded()
+        )
+
+        return sortedPlannerItems(daysFromToday: days)
+    }
+
+    /// Saves the positions of the planner `days` from today, as an edit that depends on them does.
+    /// Note: Opening a planner doesn't write. It only shows the order this saves.
     func openPlanner(daysFromToday days: Int) {
         context.placePlannerItems(
             in: sortedPlannerItems(daysFromToday: days),
             startOfDay: todayStartOfDay + days.days,
             todaystamp: todaystamp
         )
+        try? context.save()
     }
 
     /// The titles of the planner's items, in list order.

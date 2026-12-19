@@ -21,7 +21,7 @@ struct LocationChipView: View {
         .blue
 
     @Environment(\.modelContext) private var modelContext
-    @EnvironmentObject private var plannerEngine: ListEngine<PlannerItem>
+    @Environment(ListEngine<PlannerItem>.self) private var plannerEngine
 
     private var locationIconConfig: IconConfig {
         let config = planner.locationIconConfig(

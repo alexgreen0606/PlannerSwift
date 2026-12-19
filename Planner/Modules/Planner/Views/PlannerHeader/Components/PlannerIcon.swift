@@ -57,7 +57,7 @@ struct PlannerIconView: View {
     // MARK: Detail Text
 
     private var detail: String {
-        type == .date ? datestamp.conciseMonth : datestamp.conciseWeekday
+        type == .date ? datestamp.conciseMonth.uppercased() : datestamp.conciseWeekday
     }
 
     private var detailSize: CGFloat {

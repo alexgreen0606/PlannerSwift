@@ -101,8 +101,8 @@ extension PlannerItem {
         }
     }
 
-    /// The item's position in its planner. Unplaced items fall back to a position that previews
-    /// where they'll be placed (see `ModelContext.placePlannerItems`).
+    /// The item's position in its planner. Unplaced items fall back to an approximate position.
+    /// Planner lists show them where they'll be placed instead (see `PlannerItem.plannerOrder`).
     var sortDate: Date {
         if let datestamp = startOfDay?.datestamp,
             let sortDate = positionedModel?.sortDate(in: datestamp)

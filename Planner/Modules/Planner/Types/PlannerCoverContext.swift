@@ -7,14 +7,17 @@
 
 struct PlannerCoverContext: Identifiable, Equatable {
     let datestamp: String
-    let transitionId: String?
 
-    init(datestamp: String, transitionId: String? = nil) {
+    /// Today's planner, opened at launch (the "Today" homepage) rather than from a cell.
+    let isLaunch: Bool
+
+    init(datestamp: String, isLaunch: Bool = false) {
         self.datestamp = datestamp
-        self.transitionId = transitionId
+        self.isLaunch = isLaunch
     }
 
+    /// Also the zoom transition's source ID: every zoomable planner cell uses its datestamp.
     var id: String {
-        transitionId ?? datestamp
+        datestamp
     }
 }

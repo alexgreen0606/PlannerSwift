@@ -17,7 +17,7 @@ struct FolderItemOptionsListView: View {
         .blue
 
     @Environment(\.dismiss) private var dismiss
-    @EnvironmentObject private var listEngine: ListEngine<ChecklistItem>
+    @Environment(ListEngine<ChecklistItem>.self) private var listEngine
 
     @State private var options: [ChecklistItem] = []
 
@@ -72,44 +72,8 @@ struct FolderItemOptionsListView: View {
     }
 
     private func row(for item: ChecklistItem) -> some View {
-        HStack(alignment: .top) {
-            Group {
-                // MARK: Icon
-
-                Image(
-                    systemName: item.type.systemImageName
-                )
-                .foregroundColor(item.color.swiftUIColor(accentColor: accentColor))
-                .frame(height: FolderLayout.TYPE_ICON_CONTAINER_HEIGHT)
-
-                // MARK: Title
-
-                Text(item.title)
-                    .lineLimit(nil)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .font(.system(size: ListLayout.FONT_SIZE))
-
-            // MARK: End Adornment
-
-            Group {
-                if destinationItem == item {
-                    Image(systemName: "checkmark")
-                        .foregroundStyle(Color.label)
-                }
-
-                if item.type == .folder {
-                    Image(systemName: "chevron.right")
-                        .foregroundColor(Color.secondary)
-                }
-            }
-            .font(.caption)
-            .frame(maxHeight: .infinity)
-        }
-        .frame(maxWidth: .infinity)
-        .contentShape(Rectangle())
-        .onTapGesture {
+        // A button rather than a `NavigationLink`, since tapping a folder can also select it.
+        Button {
             if item.type == .folder {
                 folderPath.append(item)
             }
@@ -119,7 +83,30 @@ struct FolderItemOptionsListView: View {
                     destinationItem = item
                 }
             }
+        } label: {
+            LabeledContent {
+                HStack(spacing: 12) {
+                    if destinationItem == item {
+                        Image(systemName: "checkmark")
+                            .foregroundStyle(Color.label)
+                    }
+
+                    if item.type == .folder {
+                        Image(systemName: "chevron.right")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.tertiary)
+                    }
+                }
+            } label: {
+                Label {
+                    Text(item.title)
+                } icon: {
+                    Image(systemName: item.type.systemImageName)
+                        .foregroundStyle(item.color.swiftUIColor(accentColor: accentColor))
+                }
+            }
         }
+        .tint(Color.label)
     }
 
     // MARK: - Functions

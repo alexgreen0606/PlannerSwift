@@ -15,7 +15,8 @@ func showCarriedOverToastIfMoved(
     sourceDatestamp: String,
     todaystamp: String,
     showToast: (Toast) -> Void,
-    plannerCoverStore: PlannerCoverStore
+    /// Slides the planner to a day (see `EnvironmentValues.showPlannerDay`).
+    showPlannerDay: @escaping (String) -> Void
 ) {
     guard !datestamps.contains(sourceDatestamp),
         let datestamp = datestamps.first
@@ -32,9 +33,7 @@ func showCarriedOverToastIfMoved(
                 primaryColor: Color.label
             ),
             action: {
-                plannerCoverStore.context = PlannerCoverContext(
-                    datestamp: todaystamp
-                )
+                showPlannerDay(datestamp)
             }
         )
     )

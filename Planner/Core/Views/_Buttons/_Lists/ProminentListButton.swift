@@ -19,7 +19,7 @@ struct ProminentListButtonView<Item: ListItem>: View {
     @AppStorage("accentColor") var accentColor: AccentColor =
         .blue
 
-    @EnvironmentObject private var listEngine: ListEngine<Item>
+    @Environment(ListEngine<Item>.self) private var listEngine
 
     private var systemImageName: String {
         listEngine.isFocused ? "checkmark" : "plus"

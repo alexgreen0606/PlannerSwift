@@ -12,7 +12,6 @@ struct PlannerPreviewCardView<Header: View>: View {
     let context: PlannerPreviewContext
     let header: Header
     let defaultLocationLabel: String?
-    let transitionId: String
     let settings: Settings
     let namespace: Namespace.ID
 
@@ -52,13 +51,12 @@ struct PlannerPreviewCardView<Header: View>: View {
             )
         )
         .matchedTransitionSource(
-            id: transitionId,
+            id: planner.datestamp,
             in: namespace
         )
         .onTapGesture {
             plannerCoverStore.context = PlannerCoverContext(
-                datestamp: planner.datestamp,
-                transitionId: transitionId
+                datestamp: planner.datestamp
             )
         }
     }

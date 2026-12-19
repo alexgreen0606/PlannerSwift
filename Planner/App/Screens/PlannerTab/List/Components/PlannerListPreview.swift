@@ -84,6 +84,11 @@ struct PlannerListPreviewView: View {
             id: planner.datestamp,
             in: namespace
         )
+        .onAppear {
+            if planner.datestamp == todayService.todaystamp {
+                plannerCoverStore.markTodaySourceReady()
+            }
+        }
         .contentShape(Rectangle())
         .onTapGesture {
             plannerCoverStore.context = PlannerCoverContext(

@@ -14,7 +14,7 @@ struct SelectedItemActionsView: View {
     let namespace: Namespace.ID
 
     @Environment(\.modelContext) private var modelContext
-    @EnvironmentObject private var listEngine: ListEngine<ChecklistItem>
+    @Environment(ListEngine<ChecklistItem>.self) private var listEngine
 
     private var deleteConfirmation: ConfirmationConfig {
         ConfirmationConfig.bulkDeleteChecklistItems(

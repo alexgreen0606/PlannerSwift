@@ -52,8 +52,9 @@ final class TodayService: ObservableObject {
 
     private var timer: Timer?
 
-    private var minDatestamp: String
-    private var maxDatestamp: String
+    /// The first and last days with a planner.
+    @Published private(set) var minDatestamp: String
+    @Published private(set) var maxDatestamp: String
 
     /// Planners keyed by datestamp. A cached planner can be deleted when a duplicate merges it away,
     /// so each read checks that it's still alive.

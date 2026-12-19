@@ -7,17 +7,20 @@
 
 import SwiftUI
 
+/// Shows a toast when a saved event left the planner it was edited in. Tapping it slides the
+/// planner to the event's new day.
 @MainActor
 func showEventFormNotification(
     destinationDatestamps: Set<String>,
-    sourceDatestamp: String?,
+    sourceDatestamp: String,
     todayService: TodayService,
-    plannerCoverStore: PlannerCoverStore,
-    showToast: (Toast) -> Void
+    showToast: (Toast) -> Void,
+    /// Slides the planner to a day (see `EnvironmentValues.showPlannerDay`).
+    showPlannerDay: @escaping (String) -> Void
 ) {
     let cutoffDatestamp = todayService.minStartOfDay.datestamp
 
-    guard
+    guard !destinationDatestamps.contains(sourceDatestamp),
         let earliestDatestamp =
             destinationDatestamps
             .filter({ $0 >= cutoffDatestamp })
@@ -26,30 +29,6 @@ func showEventFormNotification(
     else {
         return
     }
-
-    guard let sourceDatestamp else {
-        showToast(
-            Toast(
-                title: "Successfully created event!",
-                subtitle:
-                    "\(earliestDatestamp.dateWithYear) | \(earliestDatestamp.weekday)",
-                iconConfig: IconConfig(
-                    name: "calendar.day.timeline.leading",
-                    primaryColor: Color.label,
-                    secondaryColor: Color.secondary
-                ),
-                variant: .tab,
-                action: {
-                    plannerCoverStore.context = PlannerCoverContext(
-                        datestamp: earliestDatestamp
-                    )
-                }
-            )
-        )
-        return
-    }
-
-    guard !destinationDatestamps.contains(sourceDatestamp) else { return }
 
     let leftArrowColor =
         earliestDatestamp > sourceDatestamp
@@ -69,9 +48,7 @@ func showEventFormNotification(
                 secondaryColor: rightArrowColor
             ),
             action: {
-                plannerCoverStore.context = PlannerCoverContext(
-                    datestamp: earliestDatestamp
-                )
+                showPlannerDay(earliestDatestamp)
             }
         )
     )

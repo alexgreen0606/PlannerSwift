@@ -18,7 +18,7 @@ struct TripChipView: View {
     @AppStorage("accentColor") var accentColor: AccentColor =
         .blue
 
-    @EnvironmentObject private var plannerEngine: ListEngine<PlannerItem>
+    @Environment(ListEngine<PlannerItem>.self) private var plannerEngine
 
     @State private var showTripSheet = false
 

@@ -42,10 +42,6 @@ extension Trip {
         "\(String(describing: id))"
     }
 
-    func transitionId(for datestamp: String) -> String {
-        "\(datestamp)_\(transitionId)"
-    }
-
     var sortedPlanners: [Planner] {
         safePlanners.sorted { $0.datestamp < $1.datestamp }
     }

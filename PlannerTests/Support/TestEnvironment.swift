@@ -15,9 +15,15 @@ import SwiftUI
 @MainActor
 final class ToastRecorder {
     private(set) var toasts: [Toast] = []
+    /// The days toast actions slid the planner to.
+    private(set) var shownPlannerDays: [String] = []
 
     var showToast: (Toast) -> Void {
         { [weak self] in self?.toasts.append($0) }
+    }
+
+    var showPlannerDay: (String) -> Void {
+        { [weak self] in self?.shownPlannerDays.append($0) }
     }
 }
 
@@ -29,7 +35,6 @@ struct TestEnvironment {
     let context: ModelContext
     let settings: Settings
     let todayService: TodayService
-    let plannerCoverStore: PlannerCoverStore
     let ekEventStore = EKEventStore()
     let toastRecorder = ToastRecorder()
 
@@ -69,7 +74,6 @@ struct TestEnvironment {
         context.insert(settings)
 
         todayService = TodayService(settings: settings, modelContext: context)
-        plannerCoverStore = PlannerCoverStore(settings: settings)
     }
 
     // MARK: - Dates
@@ -171,12 +175,13 @@ struct TestEnvironment {
         context.handlePlannerItemChange(
             item,
             in: planner,
+            sortedItems: sortedPlannerItems(in: planner),
             startOfDay: planner.startOfDay(settings: settings),
             plannerLocation: nil,
             ekEventStore: ekEventStore,
             showToast: toastRecorder.showToast,
             todayService: todayService,
-            plannerCoverStore: plannerCoverStore,
+            showPlannerDay: toastRecorder.showPlannerDay,
             settings: settings
         )
     }

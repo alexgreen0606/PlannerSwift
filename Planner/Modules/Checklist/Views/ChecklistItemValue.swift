@@ -9,11 +9,16 @@ import SwiftData
 import SwiftUI
 
 struct ChecklistItemValueView: View {
-    let value: Decimal
+    let item: ChecklistItem
+    var completed: Bool = false
 
     // MARK: - Body
 
     var body: some View {
+        // Computed inside `body` so the view observes every descendant it reads, and updates when
+        // one is completed or edited elsewhere (ex: from inside a checklist).
+        let value = item.sum(completed: completed)
+
         Text(value, format: .currency(code: "USD"))
             .font(
                 .system(size: 12, weight: .black, design: .rounded)

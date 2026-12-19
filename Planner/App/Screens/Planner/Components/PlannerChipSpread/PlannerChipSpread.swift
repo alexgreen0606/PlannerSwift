@@ -23,7 +23,7 @@ struct PlannerChipSpreadView: View {
     @AppStorage("accentColor") var accentColor: AccentColor =
         .blue
 
-    @EnvironmentObject private var plannerEngine: ListEngine<PlannerItem>
+    @Environment(ListEngine<PlannerItem>.self) private var plannerEngine
 
     private var locationLabel: String {
         planner.locationLabel(

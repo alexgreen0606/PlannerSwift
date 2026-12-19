@@ -32,7 +32,7 @@ struct TransferRoutineEventsFormView: View {
     @Environment(\.modelContext) private var modelContext
     @EnvironmentObject private var calendarService: CalendarService
     @EnvironmentObject private var todayService: TodayService
-    @EnvironmentObject private var listEngine: ListEngine<RoutineEventItem>
+    @Environment(ListEngine<RoutineEventItem>.self) private var listEngine
 
     @State private var destinationWeekdays: Set<Weekday> = []
 

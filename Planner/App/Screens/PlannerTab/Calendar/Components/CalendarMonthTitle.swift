@@ -23,7 +23,7 @@ struct CalendarMonthTitleView: View {
             HStack(spacing: 0) {
                 ForEach(0..<7, id: \.self) { column in
                     Text(firstDatestamp.conciseMonth)
-                        .font(.system(size: 16, weight: .medium, design: .rounded))
+                        .font(.system(size: 17, weight: .semibold, design: .rounded))
                         .foregroundColor(.label)
                         .lineLimit(1)
                         .fixedSize()

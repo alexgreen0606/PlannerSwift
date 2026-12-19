@@ -23,18 +23,19 @@ struct PlannerItemBottomAdornmentView: View {
 
     @EnvironmentObject private var locationService: LocationService
     @EnvironmentObject private var todayService: TodayService
-    @EnvironmentObject private var listEngine: ListEngine<PlannerItem>
+    @Environment(ListEngine<PlannerItem>.self) private var listEngine
 
     /// Reflects in-progress draft edits (ex: toggling the flag from the keyboard toolbar).
-    /// Note: Drafts outlive editing sessions and aren't synced by external edits (ex: the event form),
-    /// so the draft is only trusted while this item is actively being edited.
+    /// Note: Drafts only exist while an item is edited, and aren't synced by external edits
+    /// (ex: the event form), so the draft is only trusted while this item is actively being edited.
     private var isFlagged: Bool {
         guard item.supportsFlagging else { return false }
 
         if let activeEditor = listEngine.activeEditor,
-            activeEditor.belongs(to: item.id)
+            activeEditor.belongs(to: item.id),
+            let draft = activeEditor.draft
         {
-            return activeEditor.draft.isFlagged
+            return draft.isFlagged
         }
 
         return item.isFlagged

@@ -12,7 +12,7 @@ struct PlannerTabRootView: View {
     let settings: Settings
     let namespace: Namespace.ID
 
-    @AppStorage("plannerTabMode") private var mode: PlannerTabMode = .list
+    @AppStorage("plannerTabMode") private var mode: PlannerTabMode = .calendar
 
     @EnvironmentObject private var locationService: LocationService
     @EnvironmentObject private var plannerListService: PlannerListService

@@ -9,10 +9,10 @@ import SwiftData
 import SwiftUI
 
 struct PlannerActionMenuView: View {
-    @Binding var showLocationSheet: Bool
     let planner: Planner
     let plannerItems: [PlannerItem]
     let hasVisibleEvents: Bool
+    let editLocation: () -> Void
 
     @Environment(\.modelContext) private var modelContext
     @EnvironmentObject private var calendarService: CalendarService
@@ -63,7 +63,7 @@ struct PlannerActionMenuView: View {
                 showCompleted: planner.showCompleted,
                 toggle: {
                     withAnimation {
-                        planner.showCompleted.toggle()
+                        modelContext.togglePlannerShowCompleted(for: planner)
                     }
                 }
             )
@@ -90,9 +90,7 @@ struct PlannerActionMenuView: View {
 
     private var editLocationButton: some View {
         Button(
-            action: {
-                showLocationSheet = true
-            },
+            action: editLocation,
             label: {
                 Label(
                     "Edit Location",

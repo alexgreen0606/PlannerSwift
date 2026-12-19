@@ -18,7 +18,7 @@ struct CalendarWeekItemsView: View {
     /// Top of the item area, measured from the top of the row.
     private var itemAreaTop: CGFloat {
         Row.VERTICAL_PADDING + Row.DAY_NUMBER_HEIGHT
-            + Row.ITEM_AREA_VERTICAL_PADDING
+            + Row.ITEM_AREA_TOP_PADDING
     }
 
     // MARK: - Body
@@ -85,9 +85,8 @@ struct CalendarWeekItemsView: View {
                 Text("+\(count)")
                     .font(
                         .system(
-                            size: Row.TEXT_SIZE,
-                            weight: .bold,
-                            design: .rounded
+                            size: Row.TEXT_SIZE * 0.8,
+                            weight: .medium
                         )
                     )
                     .foregroundStyle(Color.secondary)
@@ -115,7 +114,7 @@ private struct CalendarSegmentView: View {
     let settings: Settings
 
     private let HORIZONTAL_INSET: CGFloat = 2
-    private let CHIP_CORNER_RADIUS: CGFloat = 4
+    private let CHIP_CORNER_RADIUS: CGFloat = 8
     private let CHIP_HORIZONTAL_PADDING: CGFloat = 3
     private let CHIP_TINT_OPACITY = 0.1
     /// Fraction of a single day's width used to fade out the title.
@@ -277,10 +276,7 @@ private struct CalendarSegmentView: View {
     }
 
     private var label: some View {
-        HStack(
-            spacing: Layout.DEFAULT_ADORNMENT_SPACING
-                * CalendarWeekRowView.TEXT_SCALE
-        ) {
+        HStack(spacing: 2) {
             if item.isCompleted {
                 Image(systemName: "checkmark")
                     .imageScale(ICON_SCALE)
@@ -315,6 +311,7 @@ private struct CalendarSegmentView: View {
                 AdornedValue(
                     item.title,
                     iconConfig: iconConfig,
+                    spacing: 2,
                     lineLimit: 1,
                     color: .label,
                     scale: CalendarWeekRowView.TEXT_SCALE,

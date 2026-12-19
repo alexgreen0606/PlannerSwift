@@ -103,8 +103,13 @@ extension CalendarService {
     }
 
     /// Pairs birthday events with their contact thumbnails.
-    func makeBirthdayItems(_ ekEvents: [EKEvent]) -> [PlannerBirthdayItem] {
-        let thumbnails = birthdayThumbnails(for: ekEvents)
+    /// - Parameter thumbnails: Already-fetched thumbnails (ex: from a background fetch). Fetched
+    ///   here when nil.
+    func makeBirthdayItems(
+        _ ekEvents: [EKEvent],
+        thumbnails: [String: Data]? = nil
+    ) -> [PlannerBirthdayItem] {
+        let thumbnails = thumbnails ?? birthdayThumbnails(for: ekEvents)
 
         return ekEvents.compactMap { ekEvent in
             guard let contactId = ekEvent.birthdayContactIdentifier else {

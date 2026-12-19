@@ -55,11 +55,20 @@ final class PlannerListService: ObservableObject {
     /// Note: The calendar tracks its scroll position locally, so scrolling never publishes here.
     @Published private(set) var scrollToTodayCount = 0
 
+    /// The day of the planner most recently on screen. The calendar keeps that day's month showing
+    /// underneath the planner, so closing it always zooms back into its cell.
+    @Published private(set) var calendarFocusDatestamp: String?
+
     /// The search in flight, if any. A new load cancels the previous one so stale results never land.
     private(set) var searchTask: Task<Void, Never>?
 
     func scrollToToday() {
         scrollToTodayCount += 1
+    }
+
+    func focusCalendar(on datestamp: String) {
+        guard datestamp != calendarFocusDatestamp else { return }
+        calendarFocusDatestamp = datestamp
     }
 
     var activeQuery: PlannerSearchQuery? {

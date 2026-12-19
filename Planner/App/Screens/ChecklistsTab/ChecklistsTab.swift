@@ -18,6 +18,14 @@ struct ChecklistsTabView: View {
         filter: ChecklistItem.parentlessItems
     ) var rootFolders: [ChecklistItem]
 
+    /// Holds every checklist item in memory for the life of the tab.
+    ///
+    /// The model context only weakly retains unchanged models. Without this, the items a folder's
+    /// sums traverse (via `items` relationships) are freed after each render, and the checklist
+    /// screen later edits freshly fetched instances. Those edits never reach the folder views'
+    /// observation, so their sums go stale when an item is completed or un-completed.
+    @Query private var allChecklistItems: [ChecklistItem]
+
     @State private var folderPath = NavigationPath()
     @State private var checklistCoverContext: ChecklistCoverContext?
 
@@ -31,6 +39,9 @@ struct ChecklistsTabView: View {
     // MARK: Body
 
     var body: some View {
+        // Reading the query is what performs the fetch that retains the items.
+        let _ = allChecklistItems.count
+
         ZStack {
             content
         }

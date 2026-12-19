@@ -42,7 +42,7 @@ struct PlannerEventFormView: View {
     @Environment(\.showToast) private var showToast
     @EnvironmentObject private var calendarService: CalendarService
     @EnvironmentObject private var todayService: TodayService
-    @EnvironmentObject private var plannerCoverStore: PlannerCoverStore
+    @Environment(\.showPlannerDay) private var showPlannerDay
 
     @State private var draftPlannerEvent: DraftPlannerEvent
     @State private var visiblePicker: VisibleEventFormPicker = .none
@@ -402,8 +402,8 @@ struct PlannerEventFormView: View {
             destinationDatestamps: destinationDatestamps,
             sourceDatestamp: planner.datestamp,
             todayService: todayService,
-            plannerCoverStore: plannerCoverStore,
-            showToast: showToast
+            showToast: showToast,
+            showPlannerDay: showPlannerDay
         )
     }
 
@@ -425,8 +425,8 @@ struct PlannerEventFormView: View {
             destinationDatestamps: destinationDatestamps,
             sourceDatestamp: planner.datestamp,
             todayService: todayService,
-            plannerCoverStore: plannerCoverStore,
-            showToast: showToast
+            showToast: showToast,
+            showPlannerDay: showPlannerDay
         )
     }
 

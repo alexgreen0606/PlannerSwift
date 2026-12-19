@@ -14,7 +14,7 @@ struct SelectedEventActionsView: View {
 
     @Environment(\.modelContext) private var modelContext
     @EnvironmentObject private var calendarService: CalendarService
-    @EnvironmentObject private var plannerEngine: ListEngine<PlannerItem>
+    @Environment(ListEngine<PlannerItem>.self) private var plannerEngine
 
     private var deleteConfig: ConfirmationConfig {
         ConfirmationConfig.bulkDeletePlannerItems(

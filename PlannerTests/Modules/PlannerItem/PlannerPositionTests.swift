@@ -157,4 +157,66 @@ struct PlannerPositionTests {
 
         #expect(event.sortDates.isEmpty)
     }
+
+    // MARK: - Read-Only Viewing
+
+    @Test("Viewing a planner shows unplaced routine events next to their siblings, without writing")
+    func viewingShowsUnplacedItemsWithoutWriting() throws {
+        let env = try TestEnvironment()
+        env.makeUntimedEvent(daysFromToday: 0, hour: 9).title = "Errand"
+        let a = env.makeSeries(title: "A")
+        let b = env.makeSeries(title: "B")
+        env.openPlanner(daysFromToday: 0)
+
+        // Insert "Between" between A and B in the routine.
+        let between = env.makeSeries(title: "Between")
+        let weekday = env.weekday(daysFromToday: 0)
+        let aDate = try #require(a.placement(for: weekday)?.sortDate)
+        let bDate = try #require(b.placement(for: weekday)?.sortDate)
+        between.placement(for: weekday)?.move(to: aDate.addingTimeInterval(bDate.timeIntervalSince(aDate) / 2))
+
+        #expect(env.plannerOrder(daysFromToday: 0) == ["Errand", "A", "Between", "B"])
+        #expect(between.plannerState(on: env.todaystamp) == nil)
+    }
+
+    @Test("Saving a planner's positions keeps the order it showed")
+    func placingKeepsShownOrder() throws {
+        let env = try TestEnvironment()
+        env.makeSeries(title: "A")
+        env.makeUntimedEvent(daysFromToday: 0, hour: 9).title = "Errand"
+        env.makeSeries(title: "B")
+        let movedIn = env.makeUntimedEvent(daysFromToday: -1, hour: 20)
+        movedIn.title = "Moved In"
+        movedIn.datestamp = env.todaystamp
+
+        let shownOrder = env.plannerOrder(daysFromToday: 0)
+        env.openPlanner(daysFromToday: 0)
+
+        #expect(shownOrder == ["Moved In", "Errand", "A", "B"])
+        #expect(env.plannerOrder(daysFromToday: 0) == shownOrder)
+        #expect(env.sortedPlannerItems(daysFromToday: 0).allSatisfy {
+            $0.placement(todaystamp: env.todaystamp) == nil
+        })
+    }
+
+    @Test("Creating an item between unplaced routine events places the planner first, so it lands there")
+    func creatingBetweenUnplacedItems() throws {
+        let env = try TestEnvironment()
+        env.makeUntimedEvent(daysFromToday: 0, hour: 9).title = "Errand"
+        env.makeSeries(title: "A")
+        env.makeSeries(title: "B")
+        env.makeSeries(title: "C")
+
+        // Note: A, B, and C share the same fallback sort date until they're placed.
+        let newId = env.context.createPlannerItem(
+            at: 2,
+            in: env.sortedPlannerItems(daysFromToday: 0),
+            startOfDay: env.todayStartOfDay,
+            todaystamp: env.todaystamp
+        )
+
+        let order = env.sortedPlannerItems(daysFromToday: 0)
+        #expect(order.map(\.id).firstIndex(of: newId) == 2)
+        #expect(order.map(\.title) == ["Errand", "A", "", "B", "C"])
+    }
 }

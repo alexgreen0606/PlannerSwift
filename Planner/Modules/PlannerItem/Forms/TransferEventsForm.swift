@@ -32,8 +32,8 @@ struct TransferEventsFormView: View {
     @Environment(\.showToast) private var showToast
     @EnvironmentObject private var todayService: TodayService
     @EnvironmentObject private var calendarService: CalendarService
-    @EnvironmentObject private var plannerEngine: ListEngine<PlannerItem>
-    @EnvironmentObject private var plannerCoverStore: PlannerCoverStore
+    @Environment(ListEngine<PlannerItem>.self) private var plannerEngine
+    @Environment(\.showPlannerDay) private var showPlannerDay
 
     @State private var destinationDate: Date
 
@@ -184,10 +184,8 @@ struct TransferEventsFormView: View {
                     secondaryColor: dayOffset > 0
                         ? Color.label : Color.secondary
                 ),
-                action: {
-                    plannerCoverStore.context = PlannerCoverContext(
-                        datestamp: destinationDatestamp
-                    )
+                action: { [showPlannerDay, destinationDatestamp] in
+                    showPlannerDay(destinationDatestamp)
                 }
             )
         )

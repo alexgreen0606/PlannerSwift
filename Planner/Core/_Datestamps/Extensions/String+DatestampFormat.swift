@@ -81,6 +81,11 @@ extension String {
     var dateWithoutYear: String {
         formatted("MMMM d")
     }
+    
+    /// Example: "June 2027"
+    var dateWithoutDay: String {
+        formatted("MMMM yyyy")
+    }
 
     /// Example: "June 6, 2000"
     var dateWithYear: String {
@@ -91,6 +96,11 @@ extension String {
     func dateLabel(todaystamp: String) -> String {
         year == todaystamp.year ? dateWithoutYear : dateWithYear
     }
+    
+    /// Example: "June", "June 2000"
+    func monthLabel(todaystamp: String) -> String {
+        year == todaystamp.year ? month : dateWithoutDay
+    }
 
     // MARK: - Concise Variants
 
@@ -99,9 +109,9 @@ extension String {
         formatted("EEE").uppercased()
     }
 
-    /// Example: "JUN"
+    /// Example: "Jun"
     var conciseMonth: String {
-        formatted("MMM").uppercased()
+        formatted("MMM")
     }
 
     /// Example: "Jun 6"

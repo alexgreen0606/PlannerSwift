@@ -14,7 +14,7 @@ struct SelectedRoutineEventActionsView: View {
     let namespace: Namespace.ID
 
     @Environment(\.modelContext) private var modelContext
-    @EnvironmentObject private var listEngine: ListEngine<RoutineEventItem>
+    @Environment(ListEngine<RoutineEventItem>.self) private var listEngine
     @EnvironmentObject private var calendarService: CalendarService
     @EnvironmentObject private var todayService: TodayService
 

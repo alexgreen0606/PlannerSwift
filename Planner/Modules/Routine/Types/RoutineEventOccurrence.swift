@@ -125,7 +125,7 @@ extension RoutineEventOccurrence {
             return currentState
         }
 
-        // Note: Has no position yet. Its planner places it when it loads.
+        // Note: Has no position yet. Its planner places it on the first edit that needs one.
         let newState = RoutineEventPlannerState(
             series: series,
             originDatestamp: originDatestamp

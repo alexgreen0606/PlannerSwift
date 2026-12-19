@@ -6,24 +6,28 @@
 //
 
 import Combine
-import SwiftDate
 import SwiftUI
 
 @MainActor
 final class PlannerCoverStore: ObservableObject {
     
     init(settings: Settings) {
-        todaystampAtInit = DateInRegion(region: .local).toFormat(
-            "yyyy-MM-dd",
-            locale: Locale.current
-        )
-        
-        showTodayDefault = settings.homepage == .today
+        opensTodayOnLaunch = settings.homepage == .today
     }
 
     @Published var context: PlannerCoverContext?
-    @Published var showTodayDefault: Bool
 
-    /// Unlike the TodayService, this todaystamp will NOT change at midnight.
-    @Published var todaystampAtInit: String
+    /// Whether today's planner opens as a cover at launch (the "Today" homepage).
+    /// Note: A cover rather than a view layered over the tabs, so closing it zooms back into today's
+    /// cell like any other planner.
+    let opensTodayOnLaunch: Bool
+
+    /// Whether today's cell (in the calendar or the planner list) has appeared. The launch cover only
+    /// targets it once it has, since the zoom uses the cell's position from when it was targeted.
+    @Published private(set) var isTodaySourceReady = false
+
+    func markTodaySourceReady() {
+        guard !isTodaySourceReady else { return }
+        isTodaySourceReady = true
+    }
 }

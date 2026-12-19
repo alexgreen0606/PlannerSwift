@@ -27,8 +27,8 @@ struct RoutineRootView: View {
         self.weekday = weekday
         self.settings = settings
 
-        self._listEngine = StateObject(
-            wrappedValue: ListEngine<RoutineEventItem>(settings: settings)
+        self._listEngine = State(
+            initialValue: ListEngine<RoutineEventItem>(settings: settings)
         )
     }
 
@@ -39,7 +39,7 @@ struct RoutineRootView: View {
     @EnvironmentObject private var calendarService: CalendarService
     @EnvironmentObject private var todayService: TodayService
 
-    @StateObject private var listEngine: ListEngine<RoutineEventItem>
+    @State private var listEngine: ListEngine<RoutineEventItem>
 
     @State private var showTransferSheet = false
     @State private var routineEventSheetContext: RoutineEventSheetContext? = nil
@@ -97,7 +97,7 @@ struct RoutineRootView: View {
                     )
                 )
             }
-            .environmentObject(listEngine)
+            .environment(listEngine)
 
             // MARK: Routine Event Form
 

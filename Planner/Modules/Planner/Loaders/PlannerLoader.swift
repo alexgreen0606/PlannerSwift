@@ -5,6 +5,7 @@
 //  Created by Alex Green on 5/13/26.
 //
 
+import Combine
 import SwiftData
 import SwiftDate
 import SwiftUI
@@ -25,9 +26,12 @@ struct PlannerLoaderView<Content: View>: View {
         self.usesPlaceholder = usesPlaceholder
         self.content = content
 
-        // Note: Never inserted into the model context, so it's never saved.
-        _placeholder = State(
-            initialValue: usesPlaceholder ? Planner(datestamp: datestamp) : nil
+        // Note: Never inserted into the model context, so it's never saved. Built once per view
+        // (the autoclosure), since this init runs on every parent update.
+        _placeholder = StateObject(
+            wrappedValue: PlaceholderHolder(
+                planner: usesPlaceholder ? Planner(datestamp: datestamp) : nil
+            )
         )
 
         _planners = Query(
@@ -39,7 +43,7 @@ struct PlannerLoaderView<Content: View>: View {
 
     @Query private var planners: [Planner]
 
-    @State private var placeholder: Planner?
+    @StateObject private var placeholder: PlaceholderHolder
 
     /// The same planner deduplication keeps, so merging never swaps the planner on screen.
     private var planner: Planner? {
@@ -50,14 +54,24 @@ struct PlannerLoaderView<Content: View>: View {
 
     var body: some View {
         ZStack {
-            if let planner {
-                content(planner)
-            } else if usesPlaceholder, let placeholder {
-                content(placeholder)
+            // Note: One branch, so the content keeps its state when a stored planner replaces the
+            // placeholder (ex: the first edit to a day creates its planner).
+            if let shown = planner ?? (usesPlaceholder ? placeholder.planner : nil) {
+                content(shown)
             }
         }
         .deduplicating(count: planners.count) {
             modelContext.deduplicatePlanners(for: datestamp)
         }
+    }
+}
+
+// MARK: - Placeholder Holder
+
+private final class PlaceholderHolder: ObservableObject {
+    let planner: Planner?
+
+    init(planner: Planner?) {
+        self.planner = planner
     }
 }

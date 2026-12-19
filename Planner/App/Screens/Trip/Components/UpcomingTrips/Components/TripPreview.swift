@@ -145,9 +145,6 @@ struct TripPreviewView: View {
                                 subtitle: "Day \(index + 1)"
                             ),
                             defaultLocationLabel: trip.location?.name,
-                            transitionId: trip.transitionId(
-                                for: planner.datestamp
-                            ),
                             settings: settings,
                             namespace: namespace
                         )

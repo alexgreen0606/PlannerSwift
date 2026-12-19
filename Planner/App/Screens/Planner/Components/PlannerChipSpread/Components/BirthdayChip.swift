@@ -17,7 +17,7 @@ struct BirthdayChipView: View {
     @AppStorage("accentColor") var accentColor: AccentColor =
         .blue
 
-    @EnvironmentObject private var plannerEngine: ListEngine<PlannerItem>
+    @Environment(ListEngine<PlannerItem>.self) private var plannerEngine
 
     @State private var showContactSheet: Bool = false
 

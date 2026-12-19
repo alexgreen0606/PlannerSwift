@@ -18,7 +18,7 @@ struct WeatherChipView: View {
         .dark
 
     @Environment(\.colorScheme) private var systemColorScheme
-    @EnvironmentObject private var plannerEngine: ListEngine<PlannerItem>
+    @Environment(ListEngine<PlannerItem>.self) private var plannerEngine
 
     private var isDarkMode: Bool {
         switch appColorScheme {

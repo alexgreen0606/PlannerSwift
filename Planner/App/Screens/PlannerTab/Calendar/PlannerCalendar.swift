@@ -87,6 +87,10 @@ struct PlannerCalendarView: View {
                 _ in
                 scrollToCurrentWeek(proxy: proxy)
             }
+            .onChange(of: plannerListService.calendarFocusDatestamp) { _, datestamp in
+                guard let datestamp else { return }
+                scrollToWeek(of: datestamp, proxy: proxy)
+            }
             #if DEBUG
                 .task {
                     guard DemoData.scene == .calendar else { return }
@@ -102,6 +106,36 @@ struct PlannerCalendarView: View {
     /// Scrolls so the week containing today sits just under the header bar.
     private func scrollToCurrentWeek(proxy: ScrollViewProxy) {
         proxy.scrollTo(currentWeekID, anchor: .top)
+    }
+
+    /// Scrolls so the week containing a day sits just under the header bar.
+    /// Note: Not animated, since it runs under the planner cover.
+    private func scrollToWeek(of datestamp: String, proxy: ScrollViewProxy) {
+        guard let offset = monthOffset(of: datestamp),
+            monthOffsets.contains(offset)
+        else { return }
+
+        let dayIndex = calendarDatestamps(for: offset).firstIndex(of: datestamp)
+        proxy.scrollTo(
+            CalendarWeekID(monthOffset: offset, week: (dayIndex ?? 0) / 7),
+            anchor: .top
+        )
+    }
+
+    /// Months from the current month to a day's month.
+    private func monthOffset(of datestamp: String) -> Int? {
+        func components(_ monthstamp: String) -> (year: Int, month: Int)? {
+            let parts = monthstamp.split(separator: "-")
+            guard parts.count >= 2, let year = Int(parts[0]), let month = Int(parts[1])
+            else { return nil }
+            return (year, month)
+        }
+
+        guard let current = components(todayService.todaystamp.monthstamp),
+            let target = components(datestamp.monthstamp)
+        else { return nil }
+
+        return (target.year - current.year) * 12 + (target.month - current.month)
     }
 
     /// The week row in the current month that contains today, or the month's first week.

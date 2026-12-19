@@ -15,7 +15,7 @@ struct SelectedFolderItemActionsView: ToolbarContent {
     let namespace: Namespace.ID
 
     @Environment(\.modelContext) private var modelContext
-    @EnvironmentObject private var listEngine: ListEngine<ChecklistItem>
+    @Environment(ListEngine<ChecklistItem>.self) private var listEngine
 
     @State private var showDeleteConfirmation = false
 

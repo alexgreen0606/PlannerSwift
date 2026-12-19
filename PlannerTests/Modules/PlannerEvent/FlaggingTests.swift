@@ -16,7 +16,7 @@ struct FlaggingTests {
 
     // MARK: - Assertions
 
-    /// Checks that exactly one "carried over" toast was shown, and that tapping it opens today's planner.
+    /// Checks that exactly one "carried over" toast was shown, and that tapping it slides the planner to today.
     func expectCarriedOverToast(_ env: TestEnvironment, sourceLocation: SourceLocation = #_sourceLocation) {
         let toasts = env.toastRecorder.toasts
         #expect(toasts.count == 1, "Expected one carried-over toast", sourceLocation: sourceLocation)
@@ -27,7 +27,7 @@ struct FlaggingTests {
         #expect(toast.iconConfig.name == "arrow.left.arrow.right", sourceLocation: sourceLocation)
 
         toast.action?()
-        #expect(env.plannerCoverStore.context?.datestamp == env.todaystamp, sourceLocation: sourceLocation)
+        #expect(env.toastRecorder.shownPlannerDays == [env.todaystamp], sourceLocation: sourceLocation)
     }
 
     func expectNoToast(_ env: TestEnvironment, sourceLocation: SourceLocation = #_sourceLocation) {
@@ -227,8 +227,8 @@ struct FlaggingTests {
             destinationDatestamps: destinations,
             sourceDatestamp: planner.datestamp,
             todayService: env.todayService,
-            plannerCoverStore: env.plannerCoverStore,
-            showToast: env.toastRecorder.showToast
+            showToast: env.toastRecorder.showToast,
+            showPlannerDay: env.toastRecorder.showPlannerDay
         )
 
         #expect(destinations == [env.todaystamp])
@@ -238,7 +238,7 @@ struct FlaggingTests {
         #expect(env.toastRecorder.toasts.count == 1)
         #expect(toast.titleKey == "Successfully moved event!")
         toast.action?()
-        #expect(env.plannerCoverStore.context?.datestamp == env.todaystamp)
+        #expect(env.toastRecorder.shownPlannerDays == [env.todaystamp])
     }
 
     @Test("Unflagging from the event form leaves the event in its planner")
@@ -267,8 +267,8 @@ struct FlaggingTests {
             destinationDatestamps: destinations,
             sourceDatestamp: planner.datestamp,
             todayService: env.todayService,
-            plannerCoverStore: env.plannerCoverStore,
-            showToast: env.toastRecorder.showToast
+            showToast: env.toastRecorder.showToast,
+            showPlannerDay: env.toastRecorder.showPlannerDay
         )
 
         #expect(!event.isFlagged)
@@ -409,7 +409,7 @@ struct FlaggingTests {
             sourceDatestamp: env.todaystamp,
             todaystamp: env.todaystamp,
             showToast: env.toastRecorder.showToast,
-            plannerCoverStore: env.plannerCoverStore
+            showPlannerDay: env.toastRecorder.showPlannerDay
         )
 
         expectNoToast(env)
@@ -424,7 +424,7 @@ struct FlaggingTests {
             sourceDatestamp: env.todaystamp,
             todaystamp: env.todaystamp,
             showToast: env.toastRecorder.showToast,
-            plannerCoverStore: env.plannerCoverStore
+            showPlannerDay: env.toastRecorder.showPlannerDay
         )
 
         expectNoToast(env)

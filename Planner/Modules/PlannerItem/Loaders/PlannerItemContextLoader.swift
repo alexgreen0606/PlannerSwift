@@ -19,6 +19,9 @@ struct PlannerItemContextLoaderView<Content: View>: View {
         planner: Planner,
         calendarService: CalendarService,
         settings: Settings,
+        /// Fetches calendar events on the main thread, so the content shows on the first frame
+        /// instead of fading in. For the one planner opened, not those built while swiping.
+        loadsImmediately: Bool = false,
         @ViewBuilder content: @escaping (PlannerItemContext) -> Content
     ) {
         self.planner = planner
@@ -30,7 +33,9 @@ struct PlannerItemContextLoaderView<Content: View>: View {
         _ekEventLoader = StateObject(
             wrappedValue: PlannerEkEventLoader(
                 calendarService: calendarService,
-                startOfDay: startOfDay
+                startOfDay: startOfDay,
+                // Note: Planners are built while swiping between days, so their fetch can't block.
+                loadsInBackground: !loadsImmediately
             )
         )
 
@@ -40,7 +45,6 @@ struct PlannerItemContextLoaderView<Content: View>: View {
         )
     }
 
-    @Environment(\.modelContext) private var modelContext
     @EnvironmentObject private var calendarService: CalendarService
     @EnvironmentObject private var todayService: TodayService
 
@@ -74,6 +78,21 @@ struct PlannerItemContextLoaderView<Content: View>: View {
     // MARK: - Body
 
     var body: some View {
+        ZStack {
+            // Note: Waits for the calendar events, so the list appears once instead of the calendar
+            // events popping in after the rest.
+            if ekEventLoader.hasLoaded {
+                contents
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeOut(duration: 0.2), value: ekEventLoader.hasLoaded)
+        .onChange(of: ekEventReloadKey) { _, _ in
+            ekEventLoader.update(startOfDay: startOfDay)
+        }
+    }
+
+    private var contents: some View {
         EkEventPlannerStateLoaderView(
             ekEvents: ekEventLoader.sortedListEvents,
             startOfDay: startOfDay
@@ -93,45 +112,25 @@ struct PlannerItemContextLoaderView<Content: View>: View {
                         sortedBirthdayItems: ekEventLoader.sortedBirthdayItems
                     )
                 )
-                .onChange(
-                    of: unplacedItemIds(sortedListItems),
-                    initial: true
-                ) { _, unplacedIds in
-                    guard !unplacedIds.isEmpty else { return }
-
-                    modelContext.placePlannerItems(
-                        in: sortedListItems,
-                        startOfDay: startOfDay,
-                        todaystamp: todayService.todaystamp
-                    )
-                }
             }
-        }
-        .onChange(of: ekEventReloadKey) { _, _ in
-            ekEventLoader.update(startOfDay: startOfDay)
         }
     }
 
     // MARK: - Functions
 
-    /// Items that need a position in the planner (see `PlannerItem.placement`).
-    private func unplacedItemIds(_ sortedListItems: [PlannerItem])
-        -> [PlannerItemID]
-    {
-        sortedListItems
-            .filter {
-                $0.placement(todaystamp: todayService.todaystamp) != nil
-            }
-            .map(\.id)
-    }
-
+    /// The planner's items in list order.
+    ///
+    /// Note: Read-only. Items without a position are shown where they'll be placed, and are only
+    /// placed by an edit that needs their positions (see `ModelContext.placePlannerItems`).
     private func mergeItems(_ unownedItems: [PlannerItem])
         -> [PlannerItem]
     {
-        (plannerEvents.map {
-            PlannerItem(plannerEvent: $0, startOfDay: startOfDay)
-        }
-            + unownedItems)
-            .sorted(by: PlannerItem.isOrderedBefore)
+        PlannerItem.plannerOrder(
+            plannerEvents.map {
+                PlannerItem(plannerEvent: $0, startOfDay: startOfDay)
+            } + unownedItems,
+            startOfDay: startOfDay,
+            todaystamp: todayService.todaystamp
+        )
     }
 }

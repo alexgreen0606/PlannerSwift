@@ -16,11 +16,20 @@ extension ModelContext {
     @MainActor
     func createPlannerItem(
         at index: Int,
+        /// All of the planner's list items, in planner order (see `PlannerItem.plannerOrder`).
         in sortedItems: [PlannerItem],
-        startOfDay: DateInRegion
+        startOfDay: DateInRegion,
+        todaystamp: String
     ) -> /// The ID of the new item.
         PlannerItemID
     {
+        // Note: The new item's position is generated from its neighbors', so they must be saved.
+        let sortedItems = placePlannerItems(
+            in: sortedItems,
+            startOfDay: startOfDay,
+            todaystamp: todaystamp
+        )
+
         let sortDate = SortDateGenerator.plannerItemSortDate(
             at: index,
             in: sortedItems,
@@ -39,71 +48,84 @@ extension ModelContext {
         return .plannerEvent(newEvent.stableId)
     }
 
-    /// Gives every item in the planner that needs it a position (see `PlannerItem.placement`).
+    /// Saves the planner's order: gives each item that needs a position (see
+    /// `PlannerItem.placement`) the one the list shows it at. Placed items keep their positions.
     ///
-    /// Items new to the planner are placed together at the top, keeping their current (unplaced)
-    /// order, which is chronological for calendar events. Routine occurrences are then placed near
-    /// their routine siblings.
+    /// Viewing a planner never writes. Unplaced items only have fallback sort dates, so call this
+    /// before any edit that depends on the items' positions (ex: a drag), in the same save.
+    ///
+    /// Note: Does not save the context.
     @MainActor
+    @discardableResult
     func placePlannerItems(
-        /// All of the planner's list items, sorted by `PlannerItem.isOrderedBefore`.
+        /// All of the planner's list items, in planner order (see `PlannerItem.plannerOrder`).
         in sortedItems: [PlannerItem],
         startOfDay: DateInRegion,
         todaystamp: String
-    ) {
-        var placedItems: [PlannerItem] = []
-        var topItems: [PlannerItem] = []
-        var routineEventOccurrences: [RoutineEventOccurrence] = []
+    ) -> /// The items in the same order, with their current planner state.
+        [PlannerItem]
+    {
+        // Note: An item's state may be stale (ex: inserted by another loader of this planner but
+        // not yet picked up by its query).
+        let sortedItems = sortedItems.map(currentPlannerItem)
 
-        for item in sortedItems {
-            // Note: The item's state may be stale (ex: inserted by another loader of this planner
-            // but not yet picked up by its query).
-            let item = currentPlannerItem(item)
-
-            switch item.placement(todaystamp: todaystamp) {
-            case nil:
-                placedItems.append(item)
-            case .top:
-                topItems.append(item)
-            case .nearRoutineSiblings:
-                if let occurrence = item.routineEventOccurrence {
-                    routineEventOccurrences.append(occurrence)
-                }
-            }
+        let needsPlacement = sortedItems.map {
+            $0.placement(todaystamp: todaystamp) != nil
         }
 
-        guard !topItems.isEmpty || !routineEventOccurrences.isEmpty else {
-            return
-        }
+        guard needsPlacement.contains(true) else { return sortedItems }
 
-        // MARK: Place new items at the top.
+        // Starts with the placed items, which are in position order. Each run of unplaced items is
+        // then given evenly spaced positions in the gap where the list shows it.
+        var orderedItems = zip(sortedItems, needsPlacement)
+            .filter { !$0.1 }
+            .map(\.0)
+        var run: [PlannerItem] = []
+        // The index in `orderedItems` of the next item.
+        var index = 0
 
-        if !topItems.isEmpty {
+        func placeRun() {
+            guard !run.isEmpty else { return }
+
             let sortDates = SortDateGenerator.plannerItemSortDates(
-                count: topItems.count,
-                at: 0,
-                in: placedItems,
+                count: run.count,
+                at: index,
+                in: orderedItems,
                 startOfDay: startOfDay,
                 modelContext: self
             )
 
-            for (item, sortDate) in zip(topItems, sortDates) {
+            for (item, sortDate) in zip(run, sortDates) {
                 setSortDate(sortDate, for: item)
+
+                // Note: Marks the occurrence as placed for its series' current routine position
+                // (see `hasMovedInRoutineSincePlaced`).
+                if let occurrence = item.routineEventOccurrence {
+                    occurrence.ensureState().placementMoveId =
+                        occurrence.routinePlacement?.moveId
+                }
             }
 
-            placedItems = topItems.map(currentPlannerItem) + placedItems
+            orderedItems.insert(
+                contentsOf: run.map(currentPlannerItem),
+                at: index
+            )
+            index += run.count
+            run = []
         }
 
-        // MARK: Place routine occurrences near their siblings.
+        for (item, needsPlacement) in zip(sortedItems, needsPlacement) {
+            if needsPlacement {
+                run.append(item)
+            } else {
+                placeRun()
+                index += 1
+            }
+        }
 
-        placeRoutineEventOccurrences(
-            routineEventOccurrences,
-            in: placedItems,
-            allItems: sortedItems,
-            startOfDay: startOfDay
-        )
+        placeRun()
 
-        safeSave("ModelContext+PlannerItems placePlannerItems")
+        return orderedItems
     }
 
     // MARK: - UPDATE
@@ -115,10 +137,22 @@ extension ModelContext {
         /// The target index within sortedItems.
         targetIndex: Int,
         sortedPendingItems: [PlannerItem],
+        /// All of the planner's list items, in planner order (see `PlannerItem.plannerOrder`).
         sortedItems: [PlannerItem],
-        startOfDay: DateInRegion
+        startOfDay: DateInRegion,
+        todaystamp: String
     ) {
-        let movedItem = sortedPendingItems[initialIndex]
+        // Note: The new position is generated from the target's neighbors, so they must be saved.
+        let sortedItems = placePlannerItems(
+            in: sortedItems,
+            startOfDay: startOfDay,
+            todaystamp: todaystamp
+        )
+
+        let movedItemId = sortedPendingItems[initialIndex].id
+
+        guard let movedItem = sortedItems.first(where: { $0.id == movedItemId })
+        else { return }
 
         let sortDate = SortDateGenerator.plannerItemSortDate(
             at: targetIndex,
@@ -137,14 +171,25 @@ extension ModelContext {
     func handlePlannerItemChange(
         _ item: PlannerItem,
         in planner: Planner,
+        /// All of the planner's list items, in planner order (see `PlannerItem.plannerOrder`).
+        sortedItems: [PlannerItem],
         startOfDay: DateInRegion,
         plannerLocation: Location?,
         ekEventStore: EKEventStore,
         showToast: (Toast) -> Void,
         todayService: TodayService,
-        plannerCoverStore: PlannerCoverStore,
+        /// Slides the planner to a day (see `EnvironmentValues.showPlannerDay`).
+        showPlannerDay: @escaping (String) -> Void,
         settings: Settings
     ) {
+        // Note: An edit can change where an unplaced item would be shown (ex: customizing a routine
+        // occurrence places it like a planner event), so the current order is saved first.
+        placePlannerItems(
+            in: sortedItems,
+            startOfDay: startOfDay,
+            todaystamp: todayService.todaystamp
+        )
+
         switch item.source {
         case .plannerEvent(let plannerEvent):
             let datestamps = handlePlannerEventChange(
@@ -161,14 +206,18 @@ extension ModelContext {
                 sourceDatestamp: planner.datestamp,
                 todaystamp: todayService.todaystamp,
                 showToast: showToast,
-                plannerCoverStore: plannerCoverStore
+                showPlannerDay: showPlannerDay
             )
 
         case .ekEvent(let ekEvent, _):
             // The list has already written the draft to the EKEvent. Save it to the calendar.
-            guard ekEvent.hasChanges,
-                ekEventStore.attemptUpdateEvent(ekEvent)
-            else { return }
+            if ekEvent.hasChanges {
+                _ = ekEventStore.attemptUpdateEvent(ekEvent)
+            }
+
+            if hasChanges {
+                safeSave("ModelContext+plannerItems handlePlannerItemChange")
+            }
 
         case .routineEvent(let occurrence):
             let datestamps = handleRoutineEventOccurrenceChange(
@@ -185,7 +234,7 @@ extension ModelContext {
                 sourceDatestamp: planner.datestamp,
                 todaystamp: todayService.todaystamp,
                 showToast: showToast,
-                plannerCoverStore: plannerCoverStore
+                showPlannerDay: showPlannerDay
             )
         }
     }
@@ -219,7 +268,7 @@ extension ModelContext {
         }
 
         // Place the items together at the top of their new planner, keeping their order.
-        // Note: Any other planner the items landed in places them when it loads.
+        // Note: Any other planner the items landed in shows them as unplaced, at its top.
         placeAtTop(
             movedModels,
             on: getPlanner(for: destinationDatestamp).startOfDay(

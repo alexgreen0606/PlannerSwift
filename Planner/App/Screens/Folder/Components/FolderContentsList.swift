@@ -14,32 +14,63 @@ struct FolderContentsListView: View {
     let namespace: Namespace.ID
     let openItem: (ChecklistItem, ChecklistItem) -> Void
 
-    private let TOGGLE_WIDTH: CGFloat = 22
-    private let TOGGLE_SPACING: CGFloat = 16
-
     @AppStorage("accentColor") var accentColor: AccentColor =
         .blue
 
     @Environment(\.modelContext) private var modelContext
-    @EnvironmentObject private var itemSelectEngine: ListEngine<ChecklistItem>
+    @Environment(ListEngine<ChecklistItem>.self) private var itemSelectEngine
 
     private var isSelectMode: Bool {
         itemSelectEngine.isSelectMode
     }
 
+    /// The row tapped to open an item, highlighted until this list is back on screen.
+    /// Kept apart from the engine, so opening an item never selects it.
+    @State private var openedItemIds: Set<ChecklistItem.ID> = []
+
+    /// The engine's selection while selecting. Otherwise the opened row, which `List` highlights.
+    private var selection: Binding<Set<ChecklistItem.ID>> {
+        Binding(
+            get: {
+                isSelectMode ? itemSelectEngine.selectedItemIds : openedItemIds
+            },
+            set: { ids in
+                if isSelectMode {
+                    itemSelectEngine.setSelection(ids, from: sortedItems)
+                } else {
+                    openedItemIds = ids
+                }
+            }
+        )
+    }
+
     // MARK: - Body
 
     var body: some View {
-        List {
+        List(selection: selection) {
             ForEach(
                 sortedItems,
                 id: \.stableId,
                 content: row
             )
             .onMove(perform: moveItem)
+            .moveDisabled(isSelectMode)
         }
+        .environment(
+            \.editMode,
+            .constant(isSelectMode ? .active : .inactive)
+        )
         .safeAreaBar(edge: .top) {
             valueSpread
+        }
+        // Note: Fades out the opened row's highlight on returning, like a native table view.
+        .onAppear {
+            withAnimation {
+                openedItemIds = []
+            }
+        }
+        .onChange(of: isSelectMode) { _, _ in
+            openedItemIds = []
         }
     }
 
@@ -49,74 +80,70 @@ struct FolderContentsListView: View {
         ChecklistItemFinanceView(item: folder)
     }
 
+    @ViewBuilder
     private func row(for item: ChecklistItem) -> some View {
-        HStack(alignment: .top) {
-            Group {
-                HStack(
-                    spacing: isSelectMode
-                        ? TOGGLE_SPACING : 0
-                ) {
-                    // MARK: Toggle
-
-                    ListItemToggleView(
-                        item: item,
-                        color: item.color.swiftUIColor(accentColor: accentColor),
-                        opacity: isSelectMode ? 1 : 0
-                    )
-                    .frame(
-                        width: isSelectMode
-                            ? TOGGLE_WIDTH : 0
-                    )
-                    .allowsHitTesting(isSelectMode)
-
-                    // MARK: Icon
-
-                    Image(
-                        systemName: item.type.systemImageName
-                    )
-                    .foregroundColor(item.color.swiftUIColor(accentColor: accentColor))
+        Group {
+            if item.type == .folder {
+                NavigationLink(value: item) {
+                    rowContent(for: item)
                 }
-                .frame(height: FolderLayout.TYPE_ICON_CONTAINER_HEIGHT)
+            } else {
+                Button {
+                    // Rows stay buttons in edit mode, so selection taps must not open the item.
+                    guard !isSelectMode else { return }
+                    openItem(item, folder)
 
-                // MARK: Title
-
-                Text(item.title)
-                    .lineLimit(nil)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    // Note: The checklist opens as a cover, which doesn't re-run `onAppear` when
+                    // dismissed, so its row isn't left highlighted.
+                    openedItemIds = []
+                } label: {
+                    rowContent(for: item)
+                }
+                .tint(Color.label)
             }
-            .font(.system(size: ListLayout.FONT_SIZE))
-
-            // MARK: End Adornment
-
-            Group {
-                if item.financeVariant != ChecklistItemFinanceVariant.none {
-                    ChecklistItemValueView(value: item.sum())
-                } else if item.type == .checklist {
-                    Text("\(item.safeItems.filter { !$0.isCompleted }.count)")
-                }
-
-                if item.type == .folder {
-                    Image(systemName: "chevron.right")
-                }
-            }
-            .font(.caption)
-            .foregroundStyle(Color.secondary)
-            .frame(maxHeight: .infinity)
         }
+        .badge(pendingCount(of: item))
+        .tag(item.id)
         .id(item.stableId)
-        .frame(maxWidth: .infinity)
         .matchedTransitionSource(
             id: item.stableId,
             in: namespace
         )
-        .contentShape(Rectangle())
-        .onTapGesture {
-            handleTap(of: item)
+    }
+
+    @ViewBuilder
+    private func rowContent(for item: ChecklistItem) -> some View {
+        if item.financeVariant != ChecklistItemFinanceVariant.none {
+            LabeledContent {
+                ChecklistItemValueView(item: item)
+            } label: {
+                label(for: item)
+            }
+        } else {
+            label(for: item)
+        }
+    }
+
+    private func label(for item: ChecklistItem) -> some View {
+        Label {
+            Text(item.title)
+        } icon: {
+            Image(systemName: item.type.systemImageName)
+                .foregroundStyle(item.color.swiftUIColor(accentColor: accentColor))
         }
     }
 
     // MARK: - Functions
+
+    /// Zero hides the badge. Finance items show their value instead.
+    private func pendingCount(of item: ChecklistItem) -> Int {
+        guard
+            item.type == .checklist,
+            item.financeVariant == ChecklistItemFinanceVariant.none
+        else { return 0 }
+
+        return item.safeItems.filter { !$0.isCompleted }.count
+    }
 
     private func moveItem(from sources: IndexSet, to destination: Int) {
         guard let from = sources.first else { return }
@@ -126,14 +153,5 @@ struct FolderContentsListView: View {
             targetIndex: destination,
             sortedItems: sortedItems
         )
-    }
-
-    private func handleTap(of item: ChecklistItem) {
-        if itemSelectEngine.isSelectMode {
-            itemSelectEngine.toggleItem(item)
-            return
-        }
-
-        openItem(item, folder)
     }
 }

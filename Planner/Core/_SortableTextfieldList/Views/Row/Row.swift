@@ -5,7 +5,6 @@
 //  Created by Alex Green on 11/22/26.
 //
 
-import SwiftData
 import SwiftUI
 
 struct RowView<
@@ -16,7 +15,6 @@ struct RowView<
 >: View {
     private let item: Item
     private let index: Int
-    private let toggleOnly: Bool
     private let hideToggle: Bool
     private let tint: Color
     private let customToggleConfig: ToggleConfig?
@@ -27,10 +25,12 @@ struct RowView<
     private let showCompleted: Bool
     private let namespace: Namespace.ID?
     private let settings: Settings
+    private let listEngine: ListEngine<Item>
     private let createItem: ((Int) -> Void)?
+    private let deleteItem: (Item) -> Void
+    private let onCommit: ((Item) -> Void)?
     private let onAdornmentClick: ((Item) -> Void)?
 
-    // MARK: Pending Items
     init(
         item: Item,
         index: Int,
@@ -60,75 +60,29 @@ struct RowView<
         self.showCompleted = showCompleted
         self.namespace = namespace
         self.settings = settings
+        self.listEngine = listEngine
         self.createItem = createItem
+        self.deleteItem = deleteItem
+        self.onCommit = onCommit
         self.onAdornmentClick = onAdornmentClick
 
-        self.toggleOnly = false
-
-        self._listEngine = ObservedObject(wrappedValue: listEngine)
-        self._editorSession = StateObject(
-            wrappedValue: EditorSession(
+        self._editorSession = State(
+            initialValue: EditorSession(
                 item: item,
-                draft: listEngine.draft(for: item),
-                deleteItem: { [weak listEngine] item in
-                    listEngine?.discardDraft(for: item.id)
-                    deleteItem(item)
-                },
+                deleteItem: deleteItem,
                 onCommit: onCommit
             )
         )
     }
 
-    // MARK: Completed Items
-    init(
-        item: Item,
-        index: Int,
-        hideToggle: Bool,
-        tint: Color,
-        customToggleConfig: ToggleConfig? = nil,
-        leftAdornment: LeftAdornment,
-        rightAdornment: RightAdornment,
-        bottomAdornment: BottomAdornment,
-        showCompleted: Bool,
-        settings: Settings,
-        listEngine: ListEngine<Item>
-    ) {
-        self.item = item
-        self.index = index
-        self.hideToggle = hideToggle
-        self.tint = tint
-        self.customToggleConfig = customToggleConfig
-        self.leftAdornment = leftAdornment
-        self.rightAdornment = rightAdornment
-        self.bottomAdornment = bottomAdornment
-        self.showCompleted = showCompleted
-        self.settings = settings
-
-        self.toggleOnly = true
-        self.namespace = nil
-        self.createItem = nil
-        self.onAdornmentClick = nil
-
-        self._listEngine = ObservedObject(wrappedValue: listEngine)
-        self._editorSession = StateObject(
-            wrappedValue: EditorSession(
-                item: item,
-                draft: listEngine.draft(for: item),
-                deleteItem: { _ in }
-            )
-        )
-    }
-
-    @ObservedObject private var listEngine: ListEngine<Item>
-
-    @StateObject private var editorSession: EditorSession<Item>
+    @State private var editorSession: EditorSession<Item>
 
     private var isItemFocused: Bool {
         listEngine.isItemFocused(item)
     }
 
     private var isToggleable: Bool {
-        toggleOnly || listEngine.isSelectMode
+        listEngine.isSelectMode
     }
 
     private var opacity: Double {
@@ -143,6 +97,14 @@ struct RowView<
     // MARK: - Body
 
     var body: some View {
+        // Note: Keeps the session's item and handlers current, since items are rebuilt over time.
+        // Safe during render: the session isn't observed.
+        let _ = editorSession.refresh(
+            item: item,
+            deleteItem: deleteItem,
+            onCommit: onCommit
+        )
+
         let row =
             HStack(alignment: .top, spacing: 12) {
                 if listEngine.isSelectMode || !hideToggle {
@@ -190,7 +152,9 @@ struct RowView<
             item: item,
             color: tint,
             opacity: opacity,
-            customToggleConfig: customToggleConfig
+            customToggleConfig: customToggleConfig,
+            // Note: With the completed section visible, items move straight to their new section.
+            instantToggle: showCompleted
         )
         .frame(height: ListLayout.TOGGLE_HEIGHT)
     }
@@ -217,11 +181,6 @@ struct RowView<
 
                     HStack(alignment: .top, spacing: 8) {
                         titleView
-                            .padding(
-                                .vertical,
-                                ListLayout.VERTICAL_TEXT_PADDING
-                            )
-                            .opacity(opacity)
 
                         rightAdornment
                             .frame(minHeight: ListLayout.ADORNMENT_HEIGHT)
@@ -267,6 +226,8 @@ struct RowView<
         ZStack {
             if isItemFocused || listEngine.wasItemFocused(item) {
                 titleTextfield
+                    .padding(.vertical, ListLayout.VERTICAL_TEXT_PADDING)
+                    .opacity(opacity)
             } else {
                 staticTitle
             }
@@ -275,9 +236,16 @@ struct RowView<
 
     private var titleTextfield: some View {
         TextfieldView(
-            text: $editorSession.draft.title,
+            text: draftTitle,
             shouldResign: !listEngine.isFocused,
             isFocused: isItemFocused,
+            onBeginEditing: {
+                // Note: The text field may take focus on its own (ex: tapping a field that's still
+                // resigning). Engine-driven focus is already active, so this skips it.
+                if !listEngine.isItemFocused(item) {
+                    beginEditing()
+                }
+            },
             onEndEditing: {
                 listEngine.handleEndEditing(editorSession)
             },
@@ -294,14 +262,29 @@ struct RowView<
         .fixedSize(horizontal: false, vertical: true)
     }
 
+    /// The draft is attached when editing begins, which always happens before the text field shows.
+    private var draftTitle: Binding<String> {
+        let session = editorSession
+
+        return Binding(
+            get: { session.draft?.title ?? "" },
+            set: { session.draft?.title = $0 }
+        )
+    }
+
     /// Displays the item's live title (not the draft) so that external changes
     /// are always reflected while the row is not being edited.
+    ///
+    /// Note: The tap area is defined outside the opacity. Fades animate the opacity, but hit testing
+    /// uses its final value (0), so a tap area inside it is lost as soon as the fade begins.
     private var staticTitle: some View {
         Text(item.title)
             .font(.system(size: ListLayout.FONT_SIZE))
             .lineLimit(nil)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, ListLayout.VERTICAL_TEXT_PADDING)
+            .opacity(opacity)
             .contentShape(Rectangle())
             .onTapGesture {
                 if item.allowsEditing {

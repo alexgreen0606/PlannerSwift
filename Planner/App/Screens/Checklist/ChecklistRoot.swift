@@ -33,8 +33,8 @@ struct ChecklistRootView: View {
             excluding: Set([checklist.stableId])
         )
 
-        self._listEngine = StateObject(
-            wrappedValue: ListEngine<ChecklistItem>(
+        self._listEngine = State(
+            initialValue: ListEngine<ChecklistItem>(
                 toggleState: ListItemToggleState(
                     isToggled: { $0.isCompleted },
                     setIsToggled: { $0.isCompleted = $1 }
@@ -52,7 +52,7 @@ struct ChecklistRootView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
 
-    @StateObject private var listEngine: ListEngine<ChecklistItem>
+    @State private var listEngine: ListEngine<ChecklistItem>
 
     @State private var itemSheetContext: ChecklistItemSheetContext?
     @State private var showEditSheet = false
@@ -140,7 +140,7 @@ struct ChecklistRootView: View {
                     )
                 )
             }
-            .environmentObject(listEngine)
+            .environment(listEngine)
 
             // MARK: Edit Checklist Form
 
@@ -235,7 +235,7 @@ struct ChecklistRootView: View {
     @ViewBuilder
     private func valueAdornment(item: ChecklistItem) -> some View {
         if !item.value.isZero {
-            ChecklistItemValueView(value: item.sum(completed: item.isCompleted))
+            ChecklistItemValueView(item: item, completed: item.isCompleted)
         }
     }
 

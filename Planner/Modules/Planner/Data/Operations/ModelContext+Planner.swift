@@ -211,16 +211,28 @@ extension ModelContext {
     // MARK: - UPDATE
 
     @MainActor
+    func togglePlannerShowCompleted(for planner: Planner) {
+        let planner = savedPlanner(for: planner)
+
+        planner.showCompleted.toggle()
+        safeSave("ModelContext+Planner togglePlannerShowCompleted")
+    }
+
+    @MainActor
     func updatePlannerLocation(
         for planner: Planner,
         to newLocation: Location?
     ) {
+        let planner = savedPlanner(for: planner)
+
         planner.location = newLocation
         safeSave("ModelContext+Planner updatePlannerLocation")
     }
 
     @MainActor
     func togglePlannerRoutineExclusion(for planner: Planner) {
+        let planner = savedPlanner(for: planner)
+
         planner.excludeRoutine = !planner.safeExcludeRoutine
 
         if let trip = planner.trip,
@@ -232,5 +244,17 @@ extension ModelContext {
 
         // Note: Planners generate their routine events from the exclusion state. No sync is needed.
         safeSave("ModelContext+Planner togglePlannerRoutineExclusion")
+    }
+
+    // MARK: - Helpers
+
+    /// The stored planner to write to. Planners are only stored once a day overrides a default, so
+    /// views may show an unsaved stand-in (see `PlannerLoaderView`). Writing to the stand-in would
+    /// be lost, so this creates the stored planner first.
+    @MainActor
+    private func savedPlanner(for planner: Planner) -> Planner {
+        guard planner.modelContext == nil else { return planner }
+
+        return getPlanner(for: planner.datestamp)
     }
 }

@@ -15,7 +15,7 @@ enum Homepage: String, Codable, CaseIterable {
 
     var label: String {
         switch self {
-        case .thisWeek: return "This Week"
+        case .thisWeek: return "Calendar"
         case .today: return "Today"
         }
     }

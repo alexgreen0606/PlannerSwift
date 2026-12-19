@@ -9,6 +9,10 @@ import SwiftUI
 
 struct PlannerContextLoaderView<Content: View>: View {
     let datestamp: String
+    /// See `PlannerLoaderView`.
+    var usesPlaceholder = false
+    /// See `PlannerItemContextLoaderView`.
+    var loadsImmediately = false
     let settings: Settings
     let content: (PlannerContext) -> Content
 
@@ -17,11 +21,15 @@ struct PlannerContextLoaderView<Content: View>: View {
     // MARK: - Body
 
     var body: some View {
-        PlannerLoaderView(datestamp: datestamp) { planner in
+        PlannerLoaderView(
+            datestamp: datestamp,
+            usesPlaceholder: usesPlaceholder
+        ) { planner in
             PlannerItemContextLoaderView(
                 planner: planner,
                 calendarService: calendarService,
-                settings: settings
+                settings: settings,
+                loadsImmediately: loadsImmediately
             ) { itemContext in
                 content(
                     PlannerContext(

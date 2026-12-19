@@ -16,7 +16,7 @@ struct SelectItemsButtonView<Item: ListItem>: View {
         self.hasVisibleItem = hasVisibleItem
     }
 
-    @EnvironmentObject private var listEngine: ListEngine<Item>
+    @Environment(ListEngine<Item>.self) private var listEngine
 
     // MARK: - Body
 

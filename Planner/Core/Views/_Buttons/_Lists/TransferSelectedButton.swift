@@ -25,7 +25,7 @@ struct TransferSelectedButtonView<Item: ListItem>: View {
         self.namespace = namespace
     }
 
-    @EnvironmentObject private var listEngine: ListEngine<Item>
+    @Environment(ListEngine<Item>.self) private var listEngine
 
     // MARK: - Body
 

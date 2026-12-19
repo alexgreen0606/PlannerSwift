@@ -11,7 +11,8 @@ import Foundation
 ///
 /// Planners have their own time zones, so a timed item can appear in more than one planner. Each
 /// planner gets its own sort date, keyed by the planner's datestamp. A planner without an entry
-/// hasn't placed the item yet, and places it when it loads (see `ModelContext.placePlannerItems`).
+/// hasn't placed the item yet. It shows the item where it would place it, and places it on the first
+/// edit that needs positions (see `PlannerItem.plannerOrder`, `ModelContext.placePlannerItems`).
 protocol PlannerPositioned: AnyObject {
     /// The item's position in each planner, keyed by the planner's datestamp.
     var sortDates: [String: Date] { get set }

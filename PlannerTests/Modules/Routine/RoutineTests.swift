@@ -226,12 +226,13 @@ struct RoutineTests {
         env.context.handlePlannerItemChange(
             item,
             in: planner,
+            sortedItems: env.sortedPlannerItems(daysFromToday: days),
             startOfDay: planner.startOfDay(settings: env.settings),
             plannerLocation: nil,
             ekEventStore: env.ekEventStore,
             showToast: env.toastRecorder.showToast,
             todayService: env.todayService,
-            plannerCoverStore: env.plannerCoverStore,
+            showPlannerDay: env.toastRecorder.showPlannerDay,
             settings: env.settings
         )
     }

@@ -29,27 +29,33 @@ struct CalendarEventFormView: View {
     @Environment(\.showToast) private var showToast
     @EnvironmentObject private var calendarService: CalendarService
     @EnvironmentObject private var todayService: TodayService
-    @EnvironmentObject private var plannerCoverStore: PlannerCoverStore
+    @Environment(\.showPlannerDay) private var showPlannerDay
 
     // MARK: - Body
 
     var body: some View {
-        EditCalendarEventFormView(
-            event: ekEvent,
-            ekEventStore: calendarService.ekEventStore,
-            onSave: handleCompletion
-        )
-        .tint(accentColor.swiftUiColor)
-        .ignoresSafeArea()
-        .toolbar {
-            ToolbarSpacer(placement: .bottomBar)
+        // Note: Its own stack, so the bottom bar stays on this sheet. Without one, the toolbar goes
+        // to the nearest stack around the presenting view (ex: the planner root, under the sheet).
+        // The calendar form draws its own navigation bar, so this stack's bar is hidden.
+        NavigationStack {
+            EditCalendarEventFormView(
+                event: ekEvent,
+                ekEventStore: calendarService.ekEventStore,
+                onSave: handleCompletion
+            )
+            .tint(accentColor.swiftUiColor)
+            .ignoresSafeArea()
+            .toolbarVisibility(.hidden, for: .navigationBar)
+            .toolbar {
+                ToolbarSpacer(placement: .bottomBar)
 
-            ToolbarItem(placement: .bottomBar) {
-                Button(
-                    "Remove from Calendar",
-                    action: removeFromCalendar
-                )
-                .fontWeight(.medium)
+                ToolbarItem(placement: .bottomBar) {
+                    Button(
+                        "Remove from Calendar",
+                        action: removeFromCalendar
+                    )
+                    .fontWeight(.medium)
+                }
             }
         }
     }
@@ -191,8 +197,8 @@ struct CalendarEventFormView: View {
             destinationDatestamps: destinationDatestamps,
             sourceDatestamp: planner.datestamp,
             todayService: todayService,
-            plannerCoverStore: plannerCoverStore,
-            showToast: showToast
+            showToast: showToast,
+            showPlannerDay: showPlannerDay
         )
     }
 }

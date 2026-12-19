@@ -42,6 +42,8 @@ struct ToastRootView<Content: View>: View {
 
     @State private var toastDismissWorkItem: DispatchWorkItem?
 
+    @State private var showToastAction = ShowToastAction()
+
     private var keyboardPadding: CGFloat {
         isKeyboardFocused ? 16 : 0
     }
@@ -61,36 +63,55 @@ struct ToastRootView<Content: View>: View {
                     .padding(.bottom, keyboardPadding)
                 }
             }
-            .environment(\.showToast) { toast in
-                withAnimation(
-                    animation.logicallyComplete(after: 0.2),
-                    completionCriteria: .logicallyComplete
-                ) {
-                    if activeToast != nil {
-                        activeToast = nil
-                    }
-                } completion: {
-                    toastDismissWorkItem?.cancel()
-
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                        withAnimation(animation) {
-                            activeToast = toast
-                        }
-                    }
-
-                    toastDismissWorkItem = .init(block: dismiss)
-
-                    if let toastDismissWorkItem {
-                        DispatchQueue.main.asyncAfter(
-                            deadline: .now() + 7,
-                            execute: toastDismissWorkItem
-                        )
-                    }
-                }
-            }
+            // Note: The same closure every time. A new one would count as a changed environment value
+            // and update every view reading it, each time this root re-renders (ex: every day turned
+            // in the planner).
+            .environment(\.showToast, stableShowToast)
     }
 
     // MARK: - Functions
+
+    private var stableShowToast: (Toast) -> Void {
+        if let action = showToastAction.action {
+            return action
+        }
+
+        // Note: Captures a copy of this view, which is fine: its state lives outside the copy.
+        let action: (Toast) -> Void = { toast in
+            show(toast)
+        }
+
+        showToastAction.action = action
+        return action
+    }
+
+    private func show(_ toast: Toast) {
+        withAnimation(
+            animation.logicallyComplete(after: 0.2),
+            completionCriteria: .logicallyComplete
+        ) {
+            if activeToast != nil {
+                activeToast = nil
+            }
+        } completion: {
+            toastDismissWorkItem?.cancel()
+
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                withAnimation(animation) {
+                    activeToast = toast
+                }
+            }
+
+            toastDismissWorkItem = .init(block: dismiss)
+
+            if let toastDismissWorkItem {
+                DispatchQueue.main.asyncAfter(
+                    deadline: .now() + 7,
+                    execute: toastDismissWorkItem
+                )
+            }
+        }
+    }
 
     private func dismiss() {
         withAnimation(animation) {
@@ -99,4 +120,11 @@ struct ToastRootView<Content: View>: View {
 
         toastDismissWorkItem?.cancel()
     }
+}
+
+// MARK: - Show Toast Action
+
+/// Holds the `showToast` closure, so it's created once per root.
+private final class ShowToastAction {
+    var action: ((Toast) -> Void)?
 }

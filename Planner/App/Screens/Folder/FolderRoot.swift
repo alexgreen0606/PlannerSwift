@@ -29,14 +29,14 @@ struct FolderRootView: View {
         self.namespace = namespace
         self.openItem = openItem
 
-        self._itemSelectEngine = StateObject(
-            wrappedValue: ListEngine<ChecklistItem>(settings: settings)
+        self._itemSelectEngine = State(
+            initialValue: ListEngine<ChecklistItem>(settings: settings)
         )
     }
 
     @Environment(\.dismiss) private var dismiss
 
-    @StateObject private var itemSelectEngine: ListEngine<ChecklistItem>
+    @State private var itemSelectEngine: ListEngine<ChecklistItem>
 
     @State private var showEditSheet = false
     @State private var showTransferSheet = false
@@ -49,7 +49,7 @@ struct FolderRootView: View {
 
     var body: some View {
         ScrollViewReader { scrollProxy in
-            FolderContentsListView(
+            let contents = FolderContentsListView(
                 folder: folder,
                 sortedItems: sortedItems,
                 namespace: namespace,
@@ -68,6 +68,7 @@ struct FolderRootView: View {
                 topTrailingToolbar
             }
             .navigationBarBackButtonHidden(true)
+            .navigationBarTitleDisplayMode(.inline)
 
             // MARK: Scroll to new items.
 
@@ -77,6 +78,13 @@ struct FolderRootView: View {
                     newItems: newItems,
                     getId: { $0.stableId }
                 )
+            }
+
+            if #available(iOS 27.2, *) {
+                contents
+                    .toolbarTitleAlignment(.leading)
+            } else {
+                contents
             }
         }
 
@@ -96,7 +104,7 @@ struct FolderRootView: View {
                 )
             )
         }
-        .environmentObject(itemSelectEngine)
+        .environment(itemSelectEngine)
 
         // MARK: Edit Form
 
