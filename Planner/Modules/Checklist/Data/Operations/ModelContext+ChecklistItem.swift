@@ -229,7 +229,7 @@ extension ModelContext {
 
                     // Note: Assign both references of the relationship.
                     // Otherwise the item may be lost.
-                    destination.items?.append(item)
+                    destination.items.safeAppend(item)
                     item.parent = destination
                 }
             }

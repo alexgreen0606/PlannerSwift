@@ -8,7 +8,7 @@
 import SwiftDate
 import SwiftUI
 
-extension String {
+nonisolated extension String {
     var trimmed: String {
         trimmingCharacters(in: .whitespacesAndNewlines)
     }

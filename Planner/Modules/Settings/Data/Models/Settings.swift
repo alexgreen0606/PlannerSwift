@@ -47,7 +47,7 @@ extension Settings: nonisolated Deduplicatable {}
 extension Settings {
 
     var homeRegion: Region {
-        homeLocation?.region ?? .local
+        homeLocation?.region ?? .gregorianLocal
     }
 
     var homepage: Homepage {

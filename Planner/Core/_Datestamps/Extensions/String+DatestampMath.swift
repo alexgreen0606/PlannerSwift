@@ -15,7 +15,7 @@ extension String {
             let end = other.date
         else { return nil }
 
-        return Calendar.current.dateComponents([.day], from: start, to: end).day
+        return Calendar.gregorian.dateComponents([.day], from: start, to: end).day
     }
 
     func countdown(todaystamp: String) -> String {

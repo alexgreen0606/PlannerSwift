@@ -34,7 +34,6 @@ struct EventSheetContext: Identifiable {
     init(
         item: PlannerItem,
         planner: Planner,
-        ekEventStore: EKEventStore,
         settings: Settings
     ) {
         switch item.source {
@@ -45,7 +44,6 @@ struct EventSheetContext: Identifiable {
                     draft: DraftPlannerEvent(
                         plannerEvent: plannerEvent,
                         planner: planner,
-                        ekEventStore: ekEventStore,
                         settings: settings
                     )
                 )

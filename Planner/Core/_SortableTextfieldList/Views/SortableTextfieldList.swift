@@ -37,7 +37,6 @@ struct SortableTextfieldListView<
 
     private let sortedCompletedItems: [Item]
     private let showCompleted: Bool
-    private let completedFooter: String?
 
     private let tint: (Item) -> Color
     private let toggleConfig: (Item) -> ToggleConfig?
@@ -68,7 +67,6 @@ struct SortableTextfieldListView<
         sortedPendingItems: [Item]? = nil,
         sortedCompletedItems: [Item] = [],
         showCompleted: Bool = false,
-        completedFooter: String? = nil,
         tint: @escaping (Item) -> Color,
         toggleConfig: @escaping (Item) -> ToggleConfig? = { _ in nil },
         @ViewBuilder leftAdornment: @escaping (Item) -> LeftAdornment,
@@ -92,7 +90,6 @@ struct SortableTextfieldListView<
         self.sortedPendingItems = sortedPendingItems ?? sortedItems
         self.sortedCompletedItems = sortedCompletedItems
         self.showCompleted = showCompleted
-        self.completedFooter = completedFooter
         self.tint = tint
         self.toggleConfig = toggleConfig
         self.leftAdornment = leftAdornment
@@ -308,12 +305,6 @@ struct SortableTextfieldListView<
                         .padding(.vertical, 8)
                 } else {
                     completedHeaderView
-                }
-            } footer: {
-                if let completedFooter, !sortedCompletedItems.isEmpty {
-                    Text(completedFooter)
-                        .font(.footnote)
-                        .foregroundStyle(Color.secondary)
                 }
             }
             .id(ListIds.COMPLETED_ITEMS)

@@ -21,7 +21,7 @@ struct DraftPlannerEvent {
     init() {
         // Initialize time down to the start of this hour.
         date =
-            DateInRegion(Date(), region: .local)
+            DateInRegion(Date(), region: .gregorianLocal)
             .dateAtStartOf(.hour)
             .date
     }
@@ -30,7 +30,6 @@ struct DraftPlannerEvent {
     init(
         plannerEvent: PlannerEvent,
         planner: Planner,
-        ekEventStore: EKEventStore,
         settings: Settings
     ) {
         title = plannerEvent.title
@@ -93,7 +92,7 @@ extension DraftPlannerEvent {
         planner: Planner,
         settings: Settings
     ) -> Date {
-        let now = DateInRegion(Date(), region: .local)
+        let now = DateInRegion(Date(), region: .gregorianLocal)
 
         let thisTimeOnPlannerDay =
             planner.startOfDay(settings: settings).dateBySet(
@@ -160,7 +159,7 @@ extension DraftPlannerEvent {
         resolvedLocation(
             planner: planner,
             settings: settings
-        )?.region ?? .local
+        )?.region ?? .gregorianLocal
     }
 
     /// The draft's own location, falling back to the planner's.

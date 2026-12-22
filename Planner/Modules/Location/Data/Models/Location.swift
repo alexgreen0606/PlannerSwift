@@ -96,10 +96,6 @@ extension Location {
                     return TimeZone.current
                 }()
 
-        return Region(
-            calendar: Calendar.current,
-            zone: timeZone,
-            locale: Locale.current
-        )
+        return .gregorian(zone: timeZone)
     }
 }

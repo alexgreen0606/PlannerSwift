@@ -6,9 +6,9 @@
 //
 
 import Foundation
-import SwiftDate
 
-func allDayDatestamps(
+/// The days an all-day event covers, in its own time zone (all-day events float).
+nonisolated func allDayDatestamps(
     startDate: Date,
     endDate: Date,
     timeZoneId: String?
@@ -21,27 +21,28 @@ func allDayDatestamps(
         return []
     }
 
-    let region = Region(
-        calendar: Calendars.gregorian,
-        zone: timeZone,
-        locale: Locale.current
-    )
+    // Note: Steps through the days with a calendar rather than a date formatter, since this runs
+    // for every all-day event in a calendar month.
+    var calendar = Calendar.gregorian
+    calendar.timeZone = timeZone
 
-    var current =
-        startDate
-        .in(region: region)
-        .dateAtStartOf(.day)
-
-    let end =
-        endDate
-        .in(region: region)
-        .dateAtStartOf(.day)
+    var current = calendar.startOfDay(for: startDate)
+    let end = calendar.startOfDay(for: endDate)
 
     var datestamps: Set<String> = []
 
     while current <= end {
-        datestamps.insert(current.datestamp)
-        current = current + 1.days
+        if let datestamp = calendar.dateComponents(
+            [.year, .month, .day],
+            from: current
+        ).datestamp {
+            datestamps.insert(datestamp)
+        }
+
+        guard let next = calendar.date(byAdding: .day, value: 1, to: current)
+        else { break }
+
+        current = next
     }
 
     return datestamps

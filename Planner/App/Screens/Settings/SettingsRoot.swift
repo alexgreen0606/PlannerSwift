@@ -37,10 +37,6 @@ struct SettingsRootView: View {
         )
     }
 
-    private var appIconKey: String {
-        "\(accentColor)_\(systemColorScheme)"
-    }
-
     // MARK: - Body
 
     var body: some View {
@@ -210,13 +206,10 @@ struct SettingsRootView: View {
             }
         }
 
-        // MARK: Update app icon when dependencies changes.
+        // MARK: Match the app icon to a newly picked accent color.
 
-        .onChange(of: appIconKey) { _, _ in
-            syncAppIconWithSettings(
-                accentColor: accentColor,
-                systemColorScheme: systemColorScheme
-            )
+        .onChange(of: accentColor) { _, newAccentColor in
+            syncAppIconWithSettings(accentColor: newAccentColor)
         }
 
         // MARK: Routine Root

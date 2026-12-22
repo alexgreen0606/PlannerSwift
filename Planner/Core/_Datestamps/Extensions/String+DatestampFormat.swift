@@ -8,7 +8,7 @@
 import Foundation
 import SwiftDate
 
-extension String {
+nonisolated extension String {
     private func formatted(
         _ format: String
     ) -> String {

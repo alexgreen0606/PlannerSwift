@@ -197,7 +197,11 @@ enum CalendarMonthLayoutBuilder {
                 continue
             }
 
-            var indices: [Int]
+            if let query, event.searchQueryScore(query) == nil {
+                continue
+            }
+
+            let indices: [Int]
 
             if let time = event.time {
                 indices = validDays.filter {
@@ -210,14 +214,6 @@ enum CalendarMonthLayoutBuilder {
                 indices = [index]
             } else {
                 continue
-            }
-
-            if let query {
-                indices = indices.filter { index in
-                    guard let day = days[index] else { return false }
-                    return event.searchQueryScore(query, in: day.datestamp)
-                        != nil
-                }
             }
 
             add(
@@ -517,43 +513,5 @@ enum CalendarMonthLayoutBuilder {
             ),
             endingLanes
         )
-    }
-
-    // MARK: - Helpers
-
-    private static func allDayDatestamps(
-        startDate: Date,
-        endDate: Date,
-        timeZoneId: String?
-    ) -> [String] {
-        guard
-            let timeZone = TimeZone(
-                identifier: timeZoneId ?? TimeZone.current.identifier
-            )
-        else {
-            return []
-        }
-
-        var calendar = Calendar.gregorian
-        calendar.timeZone = timeZone
-
-        var current = calendar.startOfDay(for: startDate)
-        let end = calendar.startOfDay(for: endDate)
-
-        var datestamps: [String] = []
-
-        while current <= end {
-            datestamps.append(
-                DatestampFormatter.datestamp(from: current, timeZone: timeZone)
-            )
-
-            guard
-                let next = calendar.date(byAdding: .day, value: 1, to: current)
-            else { break }
-
-            current = next
-        }
-
-        return datestamps
     }
 }

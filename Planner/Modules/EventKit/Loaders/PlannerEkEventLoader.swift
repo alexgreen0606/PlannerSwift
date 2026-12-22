@@ -130,7 +130,7 @@ final class PlannerEkEventLoader: ObservableObject {
 
     // MARK: - Background Work
 
-    private struct FetchRequest: @unchecked Sendable {
+    nonisolated private struct FetchRequest: @unchecked Sendable {
         let eventStore: EKEventStore
         let contactStore: CNContactStore
         let calendars: [EKCalendar]
@@ -139,7 +139,7 @@ final class PlannerEkEventLoader: ObservableObject {
         let datestamp: String
     }
 
-    private struct FetchResult: @unchecked Sendable {
+    nonisolated private struct FetchResult: @unchecked Sendable {
         let events: ClassifiedEvents
         let birthdayThumbnails: [String: Data]
     }
@@ -172,7 +172,7 @@ final class PlannerEkEventLoader: ObservableObject {
 
     // MARK: - Classification
 
-    private struct ClassifiedEvents {
+    nonisolated private struct ClassifiedEvents {
         var list: [EKEvent] = []
         var chips: [EKEvent] = []
         var birthdays: [EKEvent] = []
@@ -268,43 +268,15 @@ final class PlannerEkEventLoader: ObservableObject {
 
 // MARK: - Helpers
 
-private func allDayRangeContains(
+nonisolated private func allDayRangeContains(
     datestamp: String,
     startDate: Date,
     endDate: Date,
     timeZoneId: String?
 ) -> Bool {
-    guard
-        let timeZone = TimeZone(
-            identifier: timeZoneId ?? TimeZone.current.identifier
-        )
-    else {
-        return false
-    }
-
-    let region = Region(
-        calendar: Calendars.gregorian,
-        zone: timeZone,
-        locale: Locale.current
-    )
-
-    var current =
-        startDate
-        .in(region: region)
-        .dateAtStartOf(.day)
-
-    let end =
-        endDate
-        .in(region: region)
-        .dateAtStartOf(.day)
-
-    while current <= end {
-        if current.datestamp == datestamp {
-            return true
-        }
-
-        current = current + 1.days
-    }
-
-    return false
+    allDayDatestamps(
+        startDate: startDate,
+        endDate: endDate,
+        timeZoneId: timeZoneId
+    ).contains(datestamp)
 }

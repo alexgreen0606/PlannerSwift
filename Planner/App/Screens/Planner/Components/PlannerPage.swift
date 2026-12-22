@@ -207,7 +207,6 @@ private struct PlannerPageContentView: View {
     let settings: Settings
 
     @Environment(\.modelContext) private var modelContext
-    @EnvironmentObject private var calendarService: CalendarService
     @EnvironmentObject private var todayService: TodayService
     @Environment(ListEngine<PlannerItem>.self) private var plannerEngine
 
@@ -371,7 +370,6 @@ private struct PlannerPageContentView: View {
             eventSheetContext = EventSheetContext(
                 item: item,
                 planner: planner,
-                ekEventStore: calendarService.ekEventStore,
                 settings: settings
             )
         }

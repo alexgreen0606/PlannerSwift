@@ -5,7 +5,7 @@
 //  Created by Alex Green on 11/22/26.
 //
 
-import Foundation
+import UIKit
 
 /// A row's handle for editing its item. Lives as long as the row does.
 ///
@@ -40,6 +40,10 @@ final class EditorSession<Item: ListItem> {
 
     private var hasFinished = false
 
+    /// The row's text view while it's mounted. Lets the engine resign it directly (see
+    /// `ListEngine.blur`).
+    weak var textView: UITextView?
+
     var hasEmptyTitle: Bool {
         draft?.title.trimmed.isEmpty ?? false
     }
@@ -61,6 +65,12 @@ final class EditorSession<Item: ListItem> {
 
     func attach(_ draft: Item.Draft) {
         self.draft = draft
+    }
+
+    /// Releases the keyboard, if this session's text view holds it.
+    func resign() {
+        guard let textView, textView.isFirstResponder else { return }
+        textView.resignFirstResponder()
     }
 
     func invalidate() {

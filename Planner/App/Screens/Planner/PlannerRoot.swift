@@ -69,7 +69,7 @@ struct PlannerRootView: View {
     @Namespace private var namespace
 
     private var initialStartOfDay: DateInRegion {
-        initialDatestamp.startOfDay(in: .local)
+        initialDatestamp.startOfDay(in: .gregorianLocal)
     }
 
     /// Day offset from `initialDatestamp` of the page on screen.
@@ -122,6 +122,9 @@ struct PlannerRootView: View {
                         if !showsDemoChipStage {
                             PlannerWeekHeaderView(
                                 datestamp: currentDatestamp,
+                                minDatestamp: datestamp(for: dayRange.lowerBound),
+                                maxDatestamp: datestamp(for: dayRange.upperBound),
+                                isScrollDisabled: isPagingDisabled,
                                 selectDay: slide(to:)
                             )
                         }

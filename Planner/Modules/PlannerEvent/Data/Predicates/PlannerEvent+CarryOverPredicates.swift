@@ -8,7 +8,6 @@
 import SwiftDate
 import SwiftUI
 
-// TODO: should legacy migration then happen before I call this?
 extension PlannerEvent {
     static func carryOverEvents(todayStartOfDay: DateInRegion) -> Predicate<
         PlannerEvent

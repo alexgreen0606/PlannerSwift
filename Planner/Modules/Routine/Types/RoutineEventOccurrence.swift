@@ -13,7 +13,7 @@ import SwiftDate
 ///
 /// The content comes from the series version active on the origin day, unless the occurrence's
 /// planner state is customized.
-struct RoutineEventOccurrence {
+nonisolated struct RoutineEventOccurrence {
     let series: RoutineEventSeries
 
     /// The day the series generated the occurrence.
@@ -32,7 +32,7 @@ struct RoutineEventOccurrence {
 
 // MARK: - Extension Helpers
 
-extension RoutineEventOccurrence {
+nonisolated extension RoutineEventOccurrence {
     var version: RoutineEventVersion? {
         series.version(on: originDatestamp)
     }

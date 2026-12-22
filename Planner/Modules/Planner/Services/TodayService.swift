@@ -106,10 +106,7 @@ final class TodayService: ObservableObject {
     // MARK: - Builder Functions
 
     private static func makeTodaystamp() -> String {
-        DateInRegion(region: .local).toFormat(
-            "yyyy-MM-dd",
-            locale: Locale.current
-        )
+        DateInRegion(region: .gregorianLocal).datestamp
     }
 
     /// The planner spans from the start of the month three years ago to the
@@ -120,7 +117,7 @@ final class TodayService: ObservableObject {
     ) -> (min: String, max: String) {
         let currentMonthStart =
             todaystamp
-            .startOfDay(in: .local)
+            .startOfDay(in: .gregorianLocal)
             .dateAtStartOf(.month)
 
         return (
@@ -137,7 +134,7 @@ final class TodayService: ObservableObject {
     private func scheduleMidnightUpdate() {
         timer?.invalidate()
 
-        let nextMidnight = DateInRegion(region: .local).dateAt(.tomorrowAtStart)
+        let nextMidnight = DateInRegion(region: .gregorianLocal).dateAt(.tomorrowAtStart)
 
         timer = Timer(
             fire: nextMidnight.date,
@@ -193,7 +190,7 @@ final class TodayService: ObservableObject {
 
 private func getNext30Datestamps() -> [String] {
     (0..<30).map { offset in
-        DateInRegion(region: .local)
+        DateInRegion(region: .gregorianLocal)
             .dateByAdding(offset, .day)
             .datestamp
     }

@@ -9,13 +9,14 @@ import Foundation
 import Fuse
 import SwiftDate
 
-struct PlannerSearchQuery: Equatable {
+nonisolated struct PlannerSearchQuery: Equatable {
     var text: String
     var calendarIds: Set<String>
 
     private static let FUZZY_THRESHOLD: Double = 0.25
 
-    private static let fuse = Fuse()
+    /// Note: Shared across threads. Fuse only reads its configuration while searching.
+    nonisolated(unsafe) private static let fuse = Fuse()
 
     static func == (
         lhs: PlannerSearchQuery,

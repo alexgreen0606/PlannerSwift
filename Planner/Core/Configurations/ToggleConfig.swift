@@ -13,12 +13,13 @@ struct ToggleConfig {
 
     init(
         pendingIconConfig: IconConfig = IconConfig(name: "circle"),
-        completedIconConfig: IconConfig,
+        /// Defaults to `pendingIconConfig`, for toggles that are never completed.
+        completedIconConfig: IconConfig? = nil,
         confirmation: ConfirmationConfig? = nil,
         onClick: (() -> Void)? = nil
     ) {
         self.pendingIconConfig = pendingIconConfig
-        self.completedIconConfig = completedIconConfig
+        self.completedIconConfig = completedIconConfig ?? pendingIconConfig
         self.confirmation = confirmation
         self.onClick = onClick
     }

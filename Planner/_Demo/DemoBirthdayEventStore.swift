@@ -24,7 +24,8 @@ nonisolated final class DemoBirthdayEventStore: EKEventStore, @unchecked Sendabl
         let day: Int
     }
 
-    private lazy var people: [Person] = {
+    /// Note: Static, so it's loaded once and safely across threads (events are fetched off the main thread).
+    private static let people: [Person] = {
         let keys = [
             CNContactIdentifierKey, CNContactGivenNameKey,
             CNContactFamilyNameKey, CNContactBirthdayKey,
@@ -90,7 +91,7 @@ nonisolated final class DemoBirthdayEventStore: EKEventStore, @unchecked Sendabl
         // Note: Newer simulators do generate some birthday events. Only fill in the missing ones.
         let realBirthdayContactIds = Set(events.compactMap(\.birthdayContactIdentifier))
 
-        for person in people where !realBirthdayContactIds.contains(person.id) {
+        for person in Self.people where !realBirthdayContactIds.contains(person.id) {
             for year in startYear...endYear {
                 guard
                     let dayStart = calendar.date(

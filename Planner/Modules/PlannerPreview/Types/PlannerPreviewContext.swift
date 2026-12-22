@@ -89,9 +89,9 @@ struct PlannerPreviewContext {
             guard let event = item.plannerEvent else { continue }
 
             if let activeQuery {
-                guard
-                    event.searchQueryScore(activeQuery, in: datestamp) != nil
-                else { continue }
+                guard event.searchQueryScore(activeQuery) != nil else {
+                    continue
+                }
             } else {
                 guard !event.isCompleted else { continue }
             }
@@ -171,7 +171,7 @@ struct PlannerPreviewContext {
                 ? PlannerItem.isOrderedBefore($0.item, $1.item)
                 : $0.time < $1.time
         }
-        untimedItems.sort(by: PlannerItem.isOrderedBefore)
+        untimedItems.sort { PlannerItem.isOrderedBefore($0, $1) }
 
         // MARK: Count Items
 

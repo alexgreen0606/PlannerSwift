@@ -17,8 +17,12 @@ struct TemperatureView: View {
         self.color = color
     }
 
-    private let weatherUnit: UnitTemperature =
-        Locale.current.measurementSystem == .metric ? .celsius : .fahrenheit
+    /// Follows the user's temperature preference (Settings > General > Language & Region).
+    /// Note: Checking for the metric system alone would show Fahrenheit in the UK.
+    private let weatherUnit: UnitTemperature = {
+        let unit = UnitTemperature(forLocale: .current, usage: .weather)
+        return unit == .celsius ? .celsius : .fahrenheit
+    }()
 
     private var highTemp: String {
         let measurement = Measurement(

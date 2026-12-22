@@ -10,7 +10,7 @@ import SwiftDate
 
 /// Gets all possible datestamps an event can land in.
 /// Example: An event could be nighttime in Los Angeles and morning the next day in Rome.
-func getSortedPossibleDatestamps(
+nonisolated func getSortedPossibleDatestamps(
     for date: Date,
     ending: Date? = nil
 ) -> [String] {
@@ -29,14 +29,20 @@ func getSortedPossibleDatestamps(
 
 // MARK: - Helpers Variables
 
-private let earliestRegion = Region(
-    calendar: Calendars.gregorian,
-    zone: TimeZone(secondsFromGMT: -12 * 3600)!,
-    locale: Locales.english
-)
+/// The earliest time zone on Earth (UTC-12).
+nonisolated private var earliestRegion: Region {
+    Region(
+        calendar: Calendar.gregorian,
+        zone: TimeZone(secondsFromGMT: -12 * 3600)!,
+        locale: Locales.english
+    )
+}
 
-private let latestRegion = Region(
-    calendar: Calendars.gregorian,
-    zone: TimeZone(secondsFromGMT: 14 * 3600)!,
-    locale: Locales.english
-)
+/// The latest time zone on Earth (UTC+14).
+nonisolated private var latestRegion: Region {
+    Region(
+        calendar: Calendar.gregorian,
+        zone: TimeZone(secondsFromGMT: 14 * 3600)!,
+        locale: Locales.english
+    )
+}

@@ -127,7 +127,7 @@ private struct PlannerPreviewItemLoaderView<Content: View>: View {
         plannerEvents
             .filter { $0.eKEventContext == nil }
             .map { PlannerItem(plannerEvent: $0, startOfDay: startOfDay) }
-            .sorted(by: PlannerItem.isOrderedBefore)
+            .sorted { PlannerItem.isOrderedBefore($0, $1) }
     }
 
     private var chipItems: [PlannerItem] {
@@ -152,13 +152,13 @@ private struct PlannerPreviewItemLoaderView<Content: View>: View {
                     PlannerPreviewItems(
                         sortedBirthdayItems: ekEventLoader.sortedBirthdayItems,
                         sortedChipItems: chipItems,
-                        sortedEkEventItems: ekEventItems.sorted(
-                            by: PlannerItem.isOrderedBefore
-                        ),
+                        sortedEkEventItems: ekEventItems.sorted {
+                            PlannerItem.isOrderedBefore($0, $1)
+                        },
                         sortedPlannerEventItems: sortedPlannerEventItems,
-                        sortedRoutineEventItems: routineEventItems.sorted(
-                            by: PlannerItem.isOrderedBefore
-                        )
+                        sortedRoutineEventItems: routineEventItems.sorted {
+                            PlannerItem.isOrderedBefore($0, $1)
+                        }
                     )
                 )
             }

@@ -40,21 +40,9 @@ extension PlannerEvent {
         }
     }
 
-    func searchQueryScore(
-        _ query: PlannerSearchQuery,
-        /// Used to determine if event's planner matches the query.
-        in plannerDatestamp: String
-    ) -> Double? {
-        if !query.calendarIds.isEmpty {
-            guard
-                let calendarIdentifier = eKEventContext?.calendarIdentifier,
-                !query.isCalendarHidden(calendarId: calendarIdentifier)
-            else {
-                // Filtering by calendar events and this isn't a calendar event
-                // or its calendar is hidden. Exclude.
-                return nil
-            }
-        }
+    /// Note: Planner events aren't calendar events, so they're excluded when filtering by calendar.
+    func searchQueryScore(_ query: PlannerSearchQuery) -> Double? {
+        guard query.calendarIds.isEmpty else { return nil }
 
         if query.text.isEmpty {
             // No search text. Include! (Searches include completed events.)
@@ -69,35 +57,13 @@ extension PlannerEvent {
         }
 
         // Scan the location for a match.
-        if let location = location,
+        if let location,
             let locationScore = query.score(for: location.name)
         {
             score += locationScore
         }
 
-        // Scan the planner for a match when searching calendar events.
-        // This helps us pin-point calendar events in certain months or weekdays.
-        if !query.calendarIds.isEmpty, eKEventContext != nil {
-            // Scan planner weekday for a match.
-            if let weekdayScore = query.score(for: plannerDatestamp.weekday) {
-                score += weekdayScore
-            }
-
-            // Scan planner month for a match.
-            if let monthDigit = Int(plannerDatestamp.monthDigit),
-                let month = Month.from(number: monthDigit),
-                let monthScore = query.score(for: month.label)
-            {
-                score += monthScore
-            }
-        }
-
-        if score != 0.0 {
-            // Title, location, weekday, or month matches the search text. Include weighted score.
-            return score
-        }
-
         // Nothing matches the search query. Exclude.
-        return nil
+        return score != 0.0 ? score : nil
     }
 }

@@ -157,8 +157,23 @@ final class ListEngine<Item: ListItem> {
         // blur when they disappear (ex: swiping between planners), so skip it when nothing is focused.
         guard activeEditor != nil || previousEditor != nil else { return }
 
+        let blurredEditor = activeEditor
+
         previousEditor = activeEditor
         activeEditor = nil
+
+        // Note: The row normally resigns its text field once it re-renders (see `shouldResign`), but
+        // it can miss that update (ex: a row just created from a separator). The text field then
+        // keeps the keyboard with nothing focused, and its edit is never committed. Resigns directly
+        // on the next turn as a fallback, unless the item was focused again in the meantime.
+        // Note: Deferred, so blurring callers finish their own state changes first
+        // (ex: `toggleCompletion`).
+        if let blurredEditor {
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.activeEditor !== blurredEditor else { return }
+                blurredEditor.resign()
+            }
+        }
     }
 
     func openSheet(for item: Item, open: @escaping () -> Void) {

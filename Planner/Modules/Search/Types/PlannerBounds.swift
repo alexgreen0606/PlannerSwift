@@ -8,7 +8,7 @@
 import SwiftDate
 import SwiftUI
 
-struct PlannerBounds {
+nonisolated struct PlannerBounds {
     let minStartOfDay: DateInRegion
     let maxStartOfDay: DateInRegion
 

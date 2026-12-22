@@ -151,7 +151,7 @@ struct RoutineRootView: View {
     @ViewBuilder
     private func timeAdornment(item: RoutineEventItem) -> some View {
         if let time = item.time {
-            Time(timeInRegion: DateInRegion(time, region: .UTC))
+            Time(timeInRegion: DateInRegion(time, region: .gregorianUTC))
         }
     }
 
@@ -242,7 +242,6 @@ struct RoutineRootView: View {
                 primaryColor: Color.red,
                 secondaryColor: Color.tertiary
             ),
-            completedIconConfig: IconConfig(name: ""),
             confirmation: ConfirmationConfig.removeRoutineEventFromWeekday(
                 item: item,
                 remove: {

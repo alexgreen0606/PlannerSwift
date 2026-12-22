@@ -8,7 +8,7 @@
 import Foundation
 import SwiftDate
 
-extension String {
+nonisolated extension String {
     var date: Date? {
         DatestampFormatter.date(from: self)
     }

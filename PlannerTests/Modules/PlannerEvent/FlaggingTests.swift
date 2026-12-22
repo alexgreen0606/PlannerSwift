@@ -210,7 +210,6 @@ struct FlaggingTests {
         var draft = DraftPlannerEvent(
             plannerEvent: event,
             planner: planner,
-            ekEventStore: env.ekEventStore,
             settings: env.settings
         )
         draft.isFlagged = true
@@ -250,7 +249,6 @@ struct FlaggingTests {
         var draft = DraftPlannerEvent(
             plannerEvent: event,
             planner: planner,
-            ekEventStore: env.ekEventStore,
             settings: env.settings
         )
         draft.isFlagged = false

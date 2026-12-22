@@ -8,8 +8,9 @@
 import SwiftData
 import SwiftUI
 
+// Note: Nonisolated, since SwiftData reads its `Identifiable` ID from any thread.
 @Model
-final class ChecklistItem: nonisolated ListItem {
+nonisolated final class ChecklistItem: nonisolated ListItem {
     typealias Draft = ChecklistItemDraft
 
     var stableId: UUID = UUID()
@@ -49,6 +50,7 @@ final class ChecklistItem: nonisolated ListItem {
     )
     var items: [ChecklistItem]?
 
+    @MainActor
     init(
         title: String = "",
         type: ChecklistItemType = .checklist,
@@ -65,6 +67,7 @@ final class ChecklistItem: nonisolated ListItem {
     }
 
     // MARK: Create from a form draft.
+    @MainActor
     init(
         draft: DraftChecklistItem,
         sortIndex: Double,

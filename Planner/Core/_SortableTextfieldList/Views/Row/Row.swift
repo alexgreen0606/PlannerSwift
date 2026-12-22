@@ -255,6 +255,9 @@ struct RowView<
                 } else {
                     listEngine.blur()
                 }
+            },
+            onAttach: { [editorSession] textView in
+                editorSession.textView = textView
             }
         )
         .tint(tint)

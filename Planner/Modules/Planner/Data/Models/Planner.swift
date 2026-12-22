@@ -87,6 +87,16 @@ extension Planner {
         location?.region ?? trip?.location?.region ?? settings.homeRegion
     }
 
+    /// Takes the home region as a value, so it can run off the main actor (ex: `SearchService`)
+    /// without reading the main context's `Settings`.
+    func region(homeRegion: Region) -> Region {
+        location?.region ?? trip?.location?.region ?? homeRegion
+    }
+
+    func startOfDay(homeRegion: Region) -> DateInRegion {
+        datestamp.startOfDay(in: region(homeRegion: homeRegion))
+    }
+
     func locationLabel(settings: Settings)
         -> String
     {

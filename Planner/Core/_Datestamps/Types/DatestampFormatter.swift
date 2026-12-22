@@ -8,12 +8,14 @@
 import Foundation
 import SwiftDate
 
-enum DatestampFormatter {
+/// Note: Safe to use from any thread. The cache is only touched on `formatterQueue`, and
+/// `DateFormatter` itself is thread-safe.
+nonisolated enum DatestampFormatter {
     private static let formatterQueue = DispatchQueue(
         label: "datestamp.formatter.queue"
     )
 
-    private static var formatterCache: [String: DateFormatter] = [:]
+    nonisolated(unsafe) private static var formatterCache: [String: DateFormatter] = [:]
 
     private static func cacheKey(
         format: String,
@@ -39,6 +41,7 @@ enum DatestampFormatter {
             let formatter = DateFormatter()
             formatter.dateFormat = format
             formatter.locale = Locale(identifier: "en_US_POSIX")
+            formatter.calendar = Calendar.gregorian
             formatter.timeZone = timeZone
 
             formatterCache[key] = formatter
@@ -77,7 +80,7 @@ enum DatestampFormatter {
                 from: referenceMonthstamp,
                 format: "yyyy-MM"
             ),
-            let displayedMonth = Calendar.current.date(
+            let displayedMonth = Calendar.gregorian.date(
                 byAdding: .month,
                 value: offset,
                 to: referenceDate
@@ -104,7 +107,11 @@ enum DatestampFormatter {
             return []
         }
 
-        let calendar = Calendar.current
+        // Note: Gregorian, with weeks starting on Sunday, to match the weekday header columns
+        // (`WeekdayHeaderColumnsView`) whatever the device's calendar and region.
+        var calendar = Calendar.gregorian
+        calendar.timeZone = .current
+        calendar.firstWeekday = 1
 
         guard
             let firstDay = calendar.dateInterval(

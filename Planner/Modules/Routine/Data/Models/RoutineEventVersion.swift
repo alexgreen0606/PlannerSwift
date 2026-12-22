@@ -101,7 +101,7 @@ extension RoutineEventVersion {
             return nil
         }
 
-        let utcTime = DateInRegion(time, region: .UTC)
+        let utcTime = DateInRegion(time, region: .gregorianUTC)
 
         let dateInRegion = DateInRegion(
             year: startOfDay.year,

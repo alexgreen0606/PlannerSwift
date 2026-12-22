@@ -151,6 +151,64 @@ case "compress":
     if writer.status != .completed { die("compress failed: \(String(describing: writer.error))") }
     print("\(outW)x\(outH) -> \(outURL.lastPathComponent)"); _ = last
 
+case "retime":
+    // retime <in> <out> <start> <end> <speed>: speeds [start, end) up by `speed` into a constant
+    // 60 fps H.264, using the source frame nearest each output tick. Record slowed down (see
+    // `-demoTimeScale`) so the simulator's dropped frames never leave a gap in the output.
+    let asset = loadAsset(args[2])
+    let outURL = URL(fileURLWithPath: args[3]); try? FileManager.default.removeItem(at: outURL)
+    let start = Double(args[4])!, end = Double(args[5])!, speed = Double(args[6])!
+    let track = asset.tracks(withMediaType: .video).first!
+    let size = track.naturalSize
+    let reader = try! AVAssetReader(asset: asset)
+    let out = AVAssetReaderTrackOutput(track: track, outputSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA])
+    reader.add(out); reader.startReading()
+    let writer = try! AVAssetWriter(outputURL: outURL, fileType: .mp4)
+    let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
+        AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: size.width, AVVideoHeightKey: size.height,
+        AVVideoCompressionPropertiesKey: [AVVideoQualityKey: 0.9,  // Note: Quality, not bitrate: rate control starts soft, so the loop's ends would not match.
+                                          AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel,
+                                          AVVideoExpectedSourceFrameRateKey: 60, AVVideoMaxKeyFrameIntervalKey: 60],
+    ])
+    let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: [
+        kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+        kCVPixelBufferWidthKey as String: size.width, kCVPixelBufferHeightKey as String: size.height])
+    writer.add(input); writer.startWriting(); writer.startSession(atSourceTime: .zero)
+    let count = Int(((end - start) / speed * 60).rounded())
+    // Each output tick shows the source frame nearest to it.
+    // Note: Not the latest frame before it: capture jitter near a tick would then alternate between
+    // skipping one and two source frames, which reads as judder.
+    var k = 0
+    var previous: (t: Double, sb: CMSampleBuffer)? = nil
+    func append(_ sb: CMSampleBuffer) {
+        // Copy into the writer's own buffer: the writer encodes asynchronously, and the reader
+        // recycles its buffers for later frames.
+        var dst: CVPixelBuffer?
+        CVPixelBufferPoolCreatePixelBuffer(nil, adaptor.pixelBufferPool!, &dst)
+        ciContext.render(CIImage(cvPixelBuffer: CMSampleBufferGetImageBuffer(sb)!), to: dst!)
+        while !input.isReadyForMoreMediaData { usleep(1000) }
+        adaptor.append(dst!, withPresentationTime: CMTime(value: CMTimeValue(k), timescale: 60))
+        k += 1
+    }
+    while let sb = out.copyNextSampleBuffer() {
+        let t = CMSampleBufferGetPresentationTimeStamp(sb).seconds
+        if t > end + 0.2 { break }
+        if let p = previous {
+            while k < count, start + Double(k) / 60 * speed < t {
+                let tick = start + Double(k) / 60 * speed
+                // Note: Only looks ahead a few ms. The recorder writes no frames while the screen
+                // is still, so a far-off next frame is one that hadn't appeared yet.
+                append(t - tick < tick - p.t && t - tick < 0.010 ? sb : p.sb)
+            }
+        }
+        previous = (t, sb)
+    }
+    while k < count, let p = previous { append(p.sb) }
+    input.markAsFinished(); writer.endSession(atSourceTime: CMTime(value: CMTimeValue(count), timescale: 60))
+    let sem = DispatchSemaphore(value: 0); writer.finishWriting { sem.signal() }; sem.wait()
+    if writer.status != .completed { die("retime failed: \(String(describing: writer.error))") }
+    print("wrote \(count) frames at 60 fps, \(String(format: "%.2f", Double(count) / 60))s -> \(outURL.path)")
+
 case "scan":
     let a = loadAsset(args[2]); let g = generator(a)
     let step = Double(args[3])!

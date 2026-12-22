@@ -61,7 +61,7 @@ struct RoutineEventFormView: View {
             return nil
         }
 
-        return DateInRegion(draft.date, region: .UTC)
+        return DateInRegion(draft.date, region: .gregorianUTC)
     }
 
     // MARK: - Body

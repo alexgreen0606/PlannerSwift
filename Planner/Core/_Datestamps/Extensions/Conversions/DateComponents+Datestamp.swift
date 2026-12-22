@@ -7,7 +7,7 @@
 
 import SwiftUI
 
-extension DateComponents {
+nonisolated extension DateComponents {
     var datestamp: String? {
         guard
             let year,

@@ -211,11 +211,7 @@ struct PlannerItemBottomAdornmentView: View {
             time != nil
             ? DateInRegion(
                 time!,
-                region: Region(
-                    calendar: Calendar.current,
-                    zone: timeZone,
-                    locale: Locale.current
-                )
+                region: .gregorian(zone: timeZone)
             ) : nil
 
         let displayTime =

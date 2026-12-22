@@ -373,8 +373,8 @@ struct ChecklistItemFormView: View {
                 }
 
                 ForEach(
-                    (Calendar.current.component(.year, from: .now) - 10)...(Calendar
-                        .current.component(.year, from: .now) + 10),
+                    (Calendar.gregorian.component(.year, from: .now) - 10)...(Calendar
+                        .gregorian.component(.year, from: .now) + 10),
                     id: \.self
                 ) { year in
                     Button(String(year)) {

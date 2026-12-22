@@ -8,6 +8,7 @@
 import SwiftData
 import SwiftDate
 import SwiftUI
+import SwiftUIIntrospect
 
 /// The calendar view of the Planner tab: a vertically scrolling list of weeks, grouped by month.
 struct PlannerCalendarView: View {
@@ -30,6 +31,11 @@ struct PlannerCalendarView: View {
     @State private var visibleMonthOffset = 0
 
     @State private var monthStore = CalendarMonthStore()
+
+    #if DEBUG
+        @State private var demoScrollPosition = ScrollPosition()
+        @State private var demoScrollOffset: CGFloat = 0
+    #endif
 
     // MARK: - Body
 
@@ -61,6 +67,14 @@ struct PlannerCalendarView: View {
             }
             .scrollIndicators(.hidden)
             .scrollEdgeEffectStyle(.hard, for: .top)
+            // Note: Disables tap-the-status-bar scroll-to-top, which would jump to the earliest
+            // month rather than anywhere useful.
+            .introspect(.scrollView, on: .iOS(.v26, .v27)) { scrollView in
+                scrollView.scrollsToTop = false
+            }
+            #if DEBUG
+                .demoScrollPosition($demoScrollPosition, offset: $demoScrollOffset)
+            #endif
             // Note: A bar rather than pinned section headers, so the header sits within the
             // scroll edge effect.
             .safeAreaBar(edge: .top) {
@@ -148,21 +162,32 @@ struct PlannerCalendarView: View {
         /// Scrolls slowly through this month and next, then back, forever, for the calendar demo video.
         /// Note: Driven by the app rather than simulated drags, so it always returns to exactly where
         /// it started and the video loops seamlessly.
+        /// Note: Animates between fixed offsets measured up front. Animating `scrollTo` a week ID
+        /// re-targets mid-scroll as the lazy rows lay out, which makes the scroll visibly jump.
         private func runDemoScrollLoop(proxy: ScrollViewProxy) async {
             let endOfNextMonth = CalendarWeekID(monthOffset: 1, week: 1)
 
+            proxy.scrollTo(endOfNextMonth, anchor: .top)
+            try? await Task.sleep(for: .milliseconds(500))
+            let bottomOffset = demoScrollOffset
+
+            scrollToCurrentWeek(proxy: proxy)
+            try? await Task.sleep(for: .milliseconds(500))
+            let topOffset = demoScrollOffset
+
+            let scale = DemoData.timeScale
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(2))
-                withAnimation(.easeInOut(duration: 10)) {
-                    proxy.scrollTo(endOfNextMonth, anchor: .top)
+                try? await Task.sleep(for: .seconds(2 * scale))
+                withAnimation(.easeInOut(duration: 10 * scale)) {
+                    demoScrollPosition.scrollTo(y: bottomOffset)
                 }
 
-                try? await Task.sleep(for: .seconds(12))
-                withAnimation(.easeInOut(duration: 10)) {
-                    scrollToCurrentWeek(proxy: proxy)
+                try? await Task.sleep(for: .seconds(12 * scale))
+                withAnimation(.easeInOut(duration: 10 * scale)) {
+                    demoScrollPosition.scrollTo(y: topOffset)
                 }
 
-                try? await Task.sleep(for: .seconds(10))
+                try? await Task.sleep(for: .seconds(10 * scale))
             }
         }
     #endif

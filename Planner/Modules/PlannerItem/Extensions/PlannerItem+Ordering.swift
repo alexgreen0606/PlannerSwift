@@ -46,7 +46,7 @@ extension PlannerItem {
         var topItems: [PlannerItem] = []
         var routineItems: [PlannerItem] = []
 
-        for item in items.sorted(by: isOrderedBefore) {
+        for item in items.sorted(by: { isOrderedBefore($0, $1) }) {
             switch item.placement(todaystamp: todaystamp) {
             case nil:
                 placedItems.append(item)

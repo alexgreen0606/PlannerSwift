@@ -15,8 +15,9 @@ struct DateRangePickerView: View {
 
     @EnvironmentObject private var todayService: TodayService
 
+    /// Datestamps are Gregorian, so the picker is too, whatever the device's calendar.
     private var calendar: Calendar {
-        Calendar.current
+        Calendar.gregorian
     }
 
     // MARK: - Body
@@ -30,6 +31,7 @@ struct DateRangePickerView: View {
             ),
             in: todayService.multiDatePickerBounds
         )
+        .environment(\.calendar, calendar)
         .tint(accentColor.swiftUiColor)
     }
 
@@ -140,8 +142,6 @@ struct DateRangePickerView: View {
         from start: DateComponents,
         to end: DateComponents
     ) {
-        let calendar = Calendar.current
-
         guard let startDate = calendar.date(from: start),
             let endDate = calendar.date(from: end)
         else {

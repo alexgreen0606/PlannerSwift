@@ -46,18 +46,11 @@ struct OnboardingView: View {
         self._screens = State(initialValue: screens)
     }
 
-    @AppStorage("accentColor") var accentColor: AccentColor =
-        .blue
-
-    @AppStorage("appColorScheme") private var appColorScheme = AppColorScheme
-        .dark
-
     @AppStorage("lastCleansedMonthstamp") var lastCleansedMonthstamp: String =
         ""
 
     @Environment(\.modelContext) private var modelContext
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.colorScheme) private var systemColorScheme
     @EnvironmentObject private var calendarService: CalendarService
     @EnvironmentObject private var plannerListService: PlannerListService
     @EnvironmentObject private var todayService: TodayService
@@ -101,7 +94,6 @@ struct OnboardingView: View {
             migrateLegacyRoutines()
             carryOverFlaggedEvents()
             migrateLegacyEkEvents()
-            syncAppIconIfNeeded()
             cleanseStorage()
         }
 
@@ -111,7 +103,6 @@ struct OnboardingView: View {
             guard phase == .active else { return }
 
             calendarService.refreshAccess()
-            syncAppIconIfNeeded()
 
             // Re-search if a query is set.
             if plannerListService.activeQuery != nil {
@@ -216,16 +207,6 @@ struct OnboardingView: View {
     private func migrateLegacyEkEvents() {
         modelContext.migrateLegacyEkEventPlannerEvents(
             ekEventStore: calendarService.ekEventStore
-        )
-    }
-
-    /// Keeps the app icon in sync with the system appearance.
-    private func syncAppIconIfNeeded() {
-        guard appColorScheme == .system else { return }
-
-        syncAppIconWithSettings(
-            accentColor: accentColor,
-            systemColorScheme: systemColorScheme
         )
     }
 

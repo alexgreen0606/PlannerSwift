@@ -5,7 +5,7 @@
 //  Created by Alex Green on 7/6/26.
 //
 
-enum Month: String, Codable, CaseIterable, Identifiable {
+nonisolated enum Month: String, Codable, CaseIterable, Identifiable {
     case January
     case February
     case March

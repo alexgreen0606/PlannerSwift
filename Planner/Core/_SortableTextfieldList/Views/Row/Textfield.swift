@@ -15,6 +15,8 @@ struct TextfieldView: UIViewRepresentable {
     var onBeginEditing: () -> Void
     var onEndEditing: () -> Void
     var onEnter: () -> Void
+    /// Hands the owner the text view, so it can resign it directly (see `EditorSession.textView`).
+    var onAttach: (UITextView) -> Void
 
     func makeUIView(context: Context) -> UITextView {
         let textField = UITextView()
@@ -41,6 +43,7 @@ struct TextfieldView: UIViewRepresentable {
 
     func updateUIView(_ uiView: UITextView, context: Context) {
         context.coordinator.parent = self
+        onAttach(uiView)
 
         if uiView.text != text {
             uiView.text = text
@@ -52,10 +55,24 @@ struct TextfieldView: UIViewRepresentable {
             return
         }
 
-        if isFocused, !uiView.isFirstResponder {
+        // Note: Focus is applied once per request, not on every update. SwiftUI can re-run this with
+        // the row's last-rendered values before the row re-renders (ex: while the keyboard hides
+        // after a blur). Re-applying that stale request steals focus back from the list.
+        guard isFocused else {
+            context.coordinator.hasAppliedFocus = false
+            return
+        }
+
+        guard !context.coordinator.hasAppliedFocus else { return }
+
+        if !uiView.isFirstResponder {
             // Item has requested focus. Make it the first responder.
             uiView.becomeFirstResponder()
         }
+
+        // Note: Off screen, becoming the first responder can be deferred until the view joins a
+        // window, so the request stays open (see `textViewDidBeginEditing`).
+        context.coordinator.hasAppliedFocus = uiView.isFirstResponder
     }
 
     /// Sizes the text view to fit its text at SwiftUI's proposed width.
@@ -82,6 +99,10 @@ struct TextfieldView: UIViewRepresentable {
     final class Coordinator: NSObject, UITextViewDelegate {
         var parent: TextfieldView
 
+        /// Whether the current focus request has been fulfilled. Reset once focus is no longer
+        /// requested.
+        var hasAppliedFocus = false
+
         init(_ parent: TextfieldView) {
             self.parent = parent
         }
@@ -92,6 +113,7 @@ struct TextfieldView: UIViewRepresentable {
         }
 
         func textViewDidBeginEditing(_: UITextView) {
+            hasAppliedFocus = true
             parent.onBeginEditing()
         }
 

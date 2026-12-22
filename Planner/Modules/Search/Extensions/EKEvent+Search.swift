@@ -7,7 +7,7 @@
 
 import EventKit
 
-extension EKEvent {
+nonisolated extension EKEvent {
     func searchQueryScore(
         _ query: PlannerSearchQuery,
         /// Used to determine if event's planner matches the query.

@@ -5,7 +5,7 @@
 //  Created by Alex Green on 11/10/26.
 //
 
-struct StructuredDatestampsContext {
+nonisolated struct StructuredDatestampsContext {
     let datestamps: [String]
     private let reversed: Bool
 

@@ -19,7 +19,7 @@ actor SearchService {
         todaystamp: String,
         visibleCalendars: [EKCalendar],
         calendarStore: CalendarStore,
-        settings: Settings
+        homeRegion: Region
     )
         -> /// Maps years to lists of planner datestamps that contain data matching the query.
         StructuredDatestampsContext
@@ -37,7 +37,7 @@ actor SearchService {
                     bounds: plannerBounds,
                     scores: &scores,
                     plannerDayCache: &plannerDayCache,
-                    settings: settings
+                    homeRegion: homeRegion
                 )
 
                 // Search planners.
@@ -47,7 +47,7 @@ actor SearchService {
                         bounds: plannerBounds,
                         scores: &scores,
                         plannerDayCache: &plannerDayCache,
-                        settings: settings
+                        homeRegion: homeRegion
                     )
                 }
 
@@ -58,7 +58,7 @@ actor SearchService {
                         bounds: plannerBounds,
                         scores: &scores,
                         plannerDayCache: &plannerDayCache,
-                        settings: settings
+                        homeRegion: homeRegion
                     )
                 }
 
@@ -68,7 +68,7 @@ actor SearchService {
                     bounds: plannerBounds,
                     scores: &scores,
                     plannerDayCache: &plannerDayCache,
-                    settings: settings
+                    homeRegion: homeRegion
                 )
             }
 
@@ -80,7 +80,7 @@ actor SearchService {
                 plannerDayCache: &plannerDayCache,
                 visibleCalendars: visibleCalendars,
                 calendarStore: calendarStore,
-                settings: settings
+                homeRegion: homeRegion
             )
 
         } catch {
@@ -101,7 +101,7 @@ actor SearchService {
         bounds: PlannerBounds,
         scores: inout [String: Double],
         plannerDayCache: inout [String: DateInRegion],
-        settings: Settings
+        homeRegion: Region
     ) throws {
         let filteredTrips = try modelContext.fetch(
             FetchDescriptor<Trip>(
@@ -116,7 +116,7 @@ actor SearchService {
 
             for planner in trip.sortedPlanners {
                 plannerDayCache[planner.datestamp] = planner.startOfDay(
-                    settings: settings
+                    homeRegion: homeRegion
                 )
 
                 if bounds.containsDatestamp(planner.datestamp) {
@@ -131,7 +131,7 @@ actor SearchService {
         bounds: PlannerBounds,
         scores: inout [String: Double],
         plannerDayCache: inout [String: DateInRegion],
-        settings: Settings
+        homeRegion: Region
     ) throws {
         let filteredPlanners = try modelContext.fetch(
             FetchDescriptor<Planner>(
@@ -141,7 +141,7 @@ actor SearchService {
 
         for planner in filteredPlanners {
             plannerDayCache[planner.datestamp] = planner.startOfDay(
-                settings: settings
+                homeRegion: homeRegion
             )
 
             if let score = planner.searchQueryScore(query) {
@@ -155,10 +155,8 @@ actor SearchService {
         bounds: PlannerBounds,
         scores: inout [String: Double],
         plannerDayCache: inout [String: DateInRegion],
-        settings: Settings
+        homeRegion: Region
     ) throws {
-        let homeRegion = settings.homeRegion
-
         let filteredPlannerEvents = try modelContext.fetch(
             FetchDescriptor<PlannerEvent>(
                 predicate: PlannerEvent.searchablePlannerEvents(within: bounds)
@@ -166,13 +164,12 @@ actor SearchService {
         )
 
         for plannerEvent in filteredPlannerEvents {
+            guard let score = plannerEvent.searchQueryScore(query) else {
+                continue
+            }
+
             guard let time = plannerEvent.time else {
-                if let datestamp = plannerEvent.datestamp,
-                    let score = plannerEvent.searchQueryScore(
-                        query,
-                        in: datestamp
-                    )
-                {
+                if let datestamp = plannerEvent.datestamp {
                     scores[datestamp, default: 0] += score
                 }
 
@@ -183,17 +180,11 @@ actor SearchService {
                 startTime: time,
                 bounds: bounds,
                 plannerDayCache: &plannerDayCache,
-                homeRegion: homeRegion,
-                settings: settings
+                homeRegion: homeRegion
             )
 
             for datestamp in parentDatestamps {
-                if let score = plannerEvent.searchQueryScore(
-                    query,
-                    in: datestamp
-                ) {
-                    scores[datestamp, default: 0] += score
-                }
+                scores[datestamp, default: 0] += score
             }
         }
     }
@@ -205,10 +196,8 @@ actor SearchService {
         bounds: PlannerBounds,
         scores: inout [String: Double],
         plannerDayCache: inout [String: DateInRegion],
-        settings: Settings
+        homeRegion: Region
     ) throws {
-        let homeRegion = settings.homeRegion
-
         let states = try modelContext.fetch(
             FetchDescriptor<RoutineEventPlannerState>(
                 predicate: RoutineEventPlannerState.customizedStates(
@@ -252,8 +241,7 @@ actor SearchService {
                     startTime: time,
                     bounds: bounds,
                     plannerDayCache: &plannerDayCache,
-                    homeRegion: homeRegion,
-                    settings: settings
+                    homeRegion: homeRegion
                 )
             } else {
                 let datestamp = state.datestamp ?? state.originDatestamp
@@ -274,7 +262,7 @@ actor SearchService {
         plannerDayCache: inout [String: DateInRegion],
         visibleCalendars: [EKCalendar],
         calendarStore: CalendarStore,
-        settings: Settings
+        homeRegion: Region
     ) throws {
         guard !visibleCalendars.isEmpty else { return }
 
@@ -309,8 +297,7 @@ actor SearchService {
                     endTime: ekEvent.endDate,
                     bounds: bounds,
                     plannerDayCache: &plannerDayCache,
-                    homeRegion: settings.homeRegion,
-                    settings: settings
+                    homeRegion: homeRegion
                 )
             }
 
@@ -364,8 +351,7 @@ actor SearchService {
         endTime: Date? = nil,
         bounds: PlannerBounds,
         plannerDayCache: inout [String: DateInRegion],
-        homeRegion: Region,
-        settings: Settings,
+        homeRegion: Region
     ) throws -> [String] {
         var datestamps: [String] = []
 
@@ -400,7 +386,7 @@ actor SearchService {
             ).survivor
 
             let plannerDay = datestamp.startOfDay(
-                in: planner?.region(settings: settings) ?? homeRegion
+                in: planner?.region(homeRegion: homeRegion) ?? homeRegion
             )
 
             plannerDayCache[datestamp] = plannerDay

@@ -7,7 +7,7 @@
 
 import Foundation
 
-extension RoutineEventOccurrence {
+nonisolated extension RoutineEventOccurrence {
     /// Note: Searches include completed occurrences.
     func searchQueryScore(_ query: PlannerSearchQuery) -> Double? {
         // Routine events aren't calendar events. Exclude when filtering by calendar.

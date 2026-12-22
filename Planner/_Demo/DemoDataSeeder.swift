@@ -49,6 +49,20 @@ nonisolated enum DemoData {
         return Scene(rawValue: args[index + 1]) ?? .full
     }
 
+    /// Slows the demo's scripted animations by this factor. Pass `-demoTimeScale <n>`.
+    /// Note: Recording slowed down and speeding the video back up keeps it smooth, since the
+    /// simulator recorder drops frames.
+    static var timeScale: Double {
+        let args = ProcessInfo.processInfo.arguments
+        guard
+            let index = args.firstIndex(of: "-demoTimeScale"),
+            index + 1 < args.count,
+            let value = Double(args[index + 1]),
+            value > 0
+        else { return 1 }
+        return value
+    }
+
     /// The calendar demo video shows only the calendar and its month header, without the toolbar buttons.
     static var hidesToolbar: Bool {
         scene == .calendar

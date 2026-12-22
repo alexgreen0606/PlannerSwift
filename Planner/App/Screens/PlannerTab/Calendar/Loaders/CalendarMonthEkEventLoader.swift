@@ -96,7 +96,7 @@ final class CalendarMonthEkEventLoader: ObservableObject {
 
     // MARK: Background Work
 
-    private struct FetchRequest: @unchecked Sendable {
+    nonisolated private struct FetchRequest: @unchecked Sendable {
         let eventStore: EKEventStore
         let contactStore: CNContactStore
         let calendars: [EKCalendar]
@@ -104,7 +104,7 @@ final class CalendarMonthEkEventLoader: ObservableObject {
         let range: DateInterval
     }
 
-    private struct FetchResult: @unchecked Sendable {
+    nonisolated private struct FetchResult: @unchecked Sendable {
         let ekEvents: [EKEvent]
         let birthdayThumbnails: [String: Data]
     }

@@ -26,14 +26,3 @@ class Routine {
     }
 }
 
-// MARK: - Extension Helpers
-
-extension Routine {
-    var safeRoutineEvents: [RoutineEvent] {
-        routineEvents ?? []
-    }
-    
-    var safePlanners: [Planner] {
-        planners ?? []
-    }
-}

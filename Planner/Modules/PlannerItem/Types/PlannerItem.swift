@@ -207,14 +207,6 @@ extension PlannerItem {
         return nil
     }
 
-    var ekEventPlannerState: EkEventPlannerState? {
-        if case .ekEvent(event: _, let state) = source {
-            return state
-        }
-
-        return nil
-    }
-
     var routineEventOccurrence: RoutineEventOccurrence? {
         if case .routineEvent(let occurrence) = source {
             return occurrence

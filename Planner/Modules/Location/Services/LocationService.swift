@@ -74,6 +74,7 @@ final class LocationService:
             hasAccess = nil
             break
         case .denied, .restricted:
+            refreshTask?.cancel()
             hasAccess = false
             break
         @unknown default:
@@ -139,8 +140,10 @@ final class LocationService:
 
     // MARK: - Helpers
 
-    /// Runs every 10 minutes.
+    /// Runs every 10 minutes. Replaces any loop already running, since authorization can be
+    /// reported more than once.
     private func scheduleRefresh() {
+        refreshTask?.cancel()
         refreshTask = Task { @MainActor in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(600))

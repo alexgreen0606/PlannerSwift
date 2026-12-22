@@ -7,7 +7,7 @@
 
 import SwiftUI
 
-enum Weekday: String, Codable, CaseIterable, Identifiable {
+nonisolated enum Weekday: String, Codable, CaseIterable, Identifiable {
     case Sunday
     case Monday
     case Tuesday

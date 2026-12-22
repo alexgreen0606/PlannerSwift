@@ -16,7 +16,7 @@ import SwiftUI
 @MainActor
 final class PlannerWeatherService: ObservableObject {
     /// WeatherKit's daily forecast covers today plus the next 9 days.
-    static let FORECAST_DAY_COUNT = 10
+    nonisolated static let FORECAST_DAY_COUNT = 10
 
     private let modelContext: ModelContext
     private let forecastProvider: any DailyForecastProvider

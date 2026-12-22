@@ -8,7 +8,7 @@
 import Foundation
 import SwiftDate
 
-extension DateInRegion {
+nonisolated extension DateInRegion {
     /// True when an event is in this day: it starts in the day, or (when an end time is given)
     /// overlaps it.
     func includes(startTime: Date, endTime: Date?)

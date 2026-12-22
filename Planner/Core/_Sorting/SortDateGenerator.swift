@@ -58,20 +58,4 @@ enum SortDateGenerator {
             dayStart.addingTimeInterval($0)
         }
     }
-
-    /// Returns `count` ascending dates evenly spaced strictly between two bounds.
-    static func evenlySpacedDates(
-        count: Int,
-        after lowerBound: Date,
-        before upperBound: Date
-    ) -> [Date] {
-        guard count > 0 else { return [] }
-
-        let interval =
-            upperBound.timeIntervalSince(lowerBound) / Double(count + 1)
-
-        return (1...count).map {
-            lowerBound.addingTimeInterval(interval * Double($0))
-        }
-    }
 }

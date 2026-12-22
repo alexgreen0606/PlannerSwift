@@ -70,7 +70,7 @@ extension DraftRoutineEventSeries {
 
     /// Now, rounded down to the start of the hour, stored as a UTC wall-clock time.
     static func defaultDate() -> Date {
-        let hour = DateInRegion(Date(), region: .local).hour
+        let hour = DateInRegion(Date(), region: .gregorianLocal).hour
 
         return DateInRegion(
             year: 2000,
@@ -79,7 +79,7 @@ extension DraftRoutineEventSeries {
             hour: hour,
             minute: 0,
             second: 0,
-            region: Region.UTC
+            region: .gregorianUTC
         ).date
     }
 }

@@ -99,6 +99,10 @@ final class PlannerListService: ObservableObject {
 
         modelContext.safeSave("PlannerListService loadPlannerList")
 
+        // Note: Read on the main actor. The search runs on its own actor, where the main
+        // context's models (like `Settings`) must not be touched.
+        let homeRegion = settings.homeRegion
+
         searchTask = Task {
             let searchResults = await searchService.search(
                 query: draftQuery,
@@ -106,7 +110,7 @@ final class PlannerListService: ObservableObject {
                 todaystamp: todayService.todaystamp,
                 visibleCalendars: calendarService.sortedVisibleCalendars,
                 calendarStore: calendarService.calendarStore,
-                settings: settings
+                homeRegion: homeRegion
             )
 
             guard !Task.isCancelled else { return }

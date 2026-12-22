@@ -26,7 +26,7 @@ extension EKEvent {
         return settings.calendarIconMap[calendarIdentifier] ?? "calendar"
     }
 
-    func location() -> Location? {
+    nonisolated func location() -> Location? {
         if let locationLabel = location,
             let structuredLocation,
             let latitude = structuredLocation.geoLocation?.coordinate

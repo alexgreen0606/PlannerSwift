@@ -11,22 +11,6 @@ import SwiftData
 extension ModelContext {
     // MARK: - READ
 
-    func getTrips(matching ids: Set<PersistentIdentifier>) -> [Trip] {
-        do {
-            return try fetch(
-                FetchDescriptor<Trip>(
-                    predicate: Trip.trips(matching: ids)
-                )
-            )
-        } catch {
-            assertionFailure(
-                "ERROR ModelContext+Trip getTrips: \(error)"
-            )
-        }
-
-        return []
-    }
-
     @MainActor
     func getExistingTripDatestamps() -> Set<String> {
         do {
@@ -63,8 +47,11 @@ extension ModelContext {
         trip.location = draftTrip.location
         trip.excludeRoutines = draftTrip.excludeRoutines
 
+        // Note: A synced duplicate planner can share a day with another in the trip until the
+        // duplicates merge. Keeps the copy deduplication keeps.
         let existingPlanners = Dictionary(
-            uniqueKeysWithValues: trip.safePlanners.map { ($0.datestamp, $0) }
+            trip.safePlanners.map { ($0.datestamp, $0) },
+            uniquingKeysWith: { first, second in [first, second].survivor ?? first }
         )
 
         let existingDatestamps = Set(existingPlanners.keys)
