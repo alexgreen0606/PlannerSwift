@@ -12,6 +12,9 @@ import SwiftUI
 struct PlannerApp: App {
 
     private let modelContainer: ModelContainer = {
+        // Note: Must exist before the container, which can start importing as soon as it's created.
+        _ = CloudSyncMonitor.shared
+
         let schema = Schema([
             Planner.self,
             PlannerEvent.self,

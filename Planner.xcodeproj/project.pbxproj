@@ -446,6 +446,7 @@
 				INFOPLIST_FILE = Planner/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Planner;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Planner needs access to your calendar to display, create, and edit your events.";
 				INFOPLIST_KEY_NSCalendarsUsageDescription = "Planner needs access to your calendar to display, create, and edit your events.";
 				INFOPLIST_KEY_NSContactsUsageDescription = "Planner uses your contacts to display profile photos and open contact cards for birthday events.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Planner uses your location to quickly find your city when searching locations.";
@@ -491,6 +492,7 @@
 				INFOPLIST_FILE = Planner/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Planner;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Planner needs access to your calendar to display, create, and edit your events.";
 				INFOPLIST_KEY_NSCalendarsUsageDescription = "Planner needs access to your calendar to display, create, and edit your events.";
 				INFOPLIST_KEY_NSContactsUsageDescription = "Planner uses your contacts to display profile photos and open contact cards for birthday events.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Planner uses your location to quickly find your city when searching locations.";

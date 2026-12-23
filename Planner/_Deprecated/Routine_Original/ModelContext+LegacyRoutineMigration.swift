@@ -28,8 +28,9 @@ extension ModelContext {
     /// rebuilt. The version starts today, so no new occurrences appear in past planners.
     ///
     /// Idempotent: once no legacy routine events remain, this is a single empty fetch. It is intentionally
-    /// run on every launch rather than gated behind a flag, because CloudKit can deliver legacy records
-    /// after the first run (fresh installs, or devices still running an older build).
+    /// run on every launch (and after every CloudKit import) rather than gated behind a flag, because
+    /// CloudKit can deliver legacy records after the first run (fresh installs, or devices still running
+    /// an older build).
     ///
     /// Must run before `migrateLegacyEkEventPlannerEvents`, so calendar-linked copies are detached first.
     ///
@@ -54,7 +55,10 @@ extension ModelContext {
 
         let todaystamp = todayStartOfDay.datestamp
 
-        for context in legacyContexts {
+        // Note: A routine event without any weekdays may still be arriving from CloudKit (ex: the app
+        // closed mid-import). Migrating it now would delete it with its weekdays lost.
+        for context in legacyContexts
+        where context.safeRoutineEvents.contains(where: { $0.routine != nil }) {
             let series = ensureMigratedRoutineEventSeries(
                 for: context,
                 todaystamp: todaystamp

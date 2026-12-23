@@ -5,6 +5,7 @@
 //  Created by Alex Green on 7/10/26.
 //
 
+import Combine
 import Contacts
 import EventKit
 import SwiftData
@@ -95,6 +96,14 @@ struct OnboardingView: View {
             carryOverFlaggedEvents()
             migrateLegacyEkEvents()
             cleanseStorage()
+
+            // Repeat the steps for the data each import brings in. This also covers the steps
+            // skipped above when the app launches mid-import.
+            for await _ in CloudSyncMonitor.shared.importsSettled.values {
+                migrateLegacyRoutines()
+                carryOverFlaggedEvents()
+                migrateLegacyEkEvents()
+            }
         }
 
         // MARK: App Foregrounded
@@ -189,6 +198,10 @@ struct OnboardingView: View {
     /// carried too. Must also run before the calendar migration, so calendar-linked routine
     /// copies are detached first.
     private func migrateLegacyRoutines() {
+        // Note: Skipped mid-import. Migrating a routine event deletes its legacy records, so any
+        // weekdays that haven't arrived yet would be lost.
+        guard !CloudSyncMonitor.shared.isImporting else { return }
+
         modelContext.migrateLegacyRoutines(
             todayStartOfDay: todayService.todayStartOfDay,
             settings: settings
@@ -205,6 +218,9 @@ struct OnboardingView: View {
     /// Must run before the planners load, so the migrated states keep their order.
     /// Note: Skips itself until full calendar access is granted.
     private func migrateLegacyEkEvents() {
+        // Note: Skipped mid-import along with the routine migration, which must run first.
+        guard !CloudSyncMonitor.shared.isImporting else { return }
+
         modelContext.migrateLegacyEkEventPlannerEvents(
             ekEventStore: calendarService.ekEventStore
         )

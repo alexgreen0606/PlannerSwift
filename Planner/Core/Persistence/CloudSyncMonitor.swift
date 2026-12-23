@@ -20,7 +20,8 @@ final class CloudSyncMonitor: ObservableObject {
     private var activeImportIds: Set<UUID> = []
     private var observer: NSObjectProtocol?
 
-    private init() {
+    /// Note: Use `shared`. Only tests create their own.
+    init() {
         observer = NotificationCenter.default.addObserver(
             forName: NSPersistentCloudKitContainer.eventChangedNotification,
             object: nil,
@@ -44,7 +45,21 @@ final class CloudSyncMonitor: ObservableObject {
         }
     }
 
-    private func update(importId: UUID, isFinished: Bool) {
+    /// Fires on the main thread once importing has stopped for a second.
+    /// Note: Imports arrive in bursts, so a short gap between them doesn't count as finished.
+    var importsSettled: AnyPublisher<Void, Never> {
+        $isImporting
+            .removeDuplicates()
+            // The current state isn't a change.
+            .dropFirst()
+            .debounce(for: .seconds(1), scheduler: DispatchQueue.main)
+            .filter { !$0 }
+            .map { _ in () }
+            .eraseToAnyPublisher()
+    }
+
+    /// Note: Only called by the observer and tests.
+    func update(importId: UUID, isFinished: Bool) {
         if isFinished {
             activeImportIds.remove(importId)
         } else {
